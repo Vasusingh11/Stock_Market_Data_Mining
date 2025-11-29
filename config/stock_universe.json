@@ -1,0 +1,82 @@
+{
+  "etfs": [
+    "SPY",
+    "QQQ",
+    "IWM",
+    "XLE",
+    "XLF",
+    "VTI"
+  ],
+  "technology": [
+    "AAPL",
+    "MSFT",
+    "GOOGL",
+    "AMZN",
+    "TSLA",
+    "NVDA",
+    "META",
+    "NFLX",
+    "CRM",
+    "ADBE"
+  ],
+  "financials": [
+    "JPM",
+    "BAC",
+    "WFC",
+    "GS",
+    "MS",
+    "C",
+    "USB",
+    "PNC",
+    "TFC",
+    "BK"
+  ],
+  "energy": [
+    "XOM",
+    "CVX",
+    "COP",
+    "EOG",
+    "SLB",
+    "PSX",
+    "VLO",
+    "MPC",
+    "OKE",
+    "KMI"
+  ],
+  "healthcare": [
+    "JNJ",
+    "PFE",
+    "UNH",
+    "ABBV",
+    "MRK",
+    "TMO",
+    "DHR",
+    "LLY",
+    "AMGN",
+    "GILD"
+  ],
+  "consumer": [
+    "PG",
+    "KO",
+    "PEP",
+    "WMT",
+    "COST",
+    "CL",
+    "KHC",
+    "GIS",
+    "MDLZ",
+    "KR"
+  ],
+  "industrials": [
+    "BA",
+    "CAT",
+    "GE",
+    "MMM",
+    "HON",
+    "UPS",
+    "RTX",
+    "LMT",
+    "DE",
+    "EMR"
+  ]
+}
