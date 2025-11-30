@@ -1,0 +1,764 @@
+"""
+Classification Models Module for Stock Market Analytics
+Lead: Puru Saluja
+
+Implements classification models to predict next-day stock price direction
+using proper time-series validation and comprehensive evaluation.
+"""
+
+import pandas as pd
+import numpy as np
+from typing import Dict, List, Tuple, Optional, Union
+from pathlib import Path
+import sys
+import warnings
+from datetime import datetime, timedelta
+
+# Machine Learning imports
+from sklearn.model_selection import TimeSeriesSplit, cross_val_score
+from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.svm import SVC
+from sklearn.metrics import (
+    classification_report, confusion_matrix, accuracy_score,
+    precision_score, recall_score, f1_score, roc_auc_score,
+    precision_recall_curve, roc_curve
+)
+from sklearn.preprocessing import StandardScaler
+from sklearn.feature_selection import SelectKBest, f_classif, RFE
+from sklearn.calibration import calibration_curve
+from scipy import stats
+import joblib
+
+# Add parent directory to path for imports
+sys.path.append(str(Path(__file__).parent.parent))
+from utils.config import get_config
+from utils.helpers import Timer, print_section_header
+
+warnings.filterwarnings('ignore')
+
+class StockDirectionClassifier:
+    """Comprehensive classification system for stock direction prediction."""
+    
+    def __init__(self, config=None):
+        """
+        Initialize the classifier.
+        
+        Args:
+            config: Configuration object
+        """
+        self.config = config or get_config()
+        self.models = {}
+        self.scalers = {}
+        self.feature_selectors = {}
+        self.results = {}
+        self.cv_splits = self.config.get('models.classification.cv_splits', 5)
+        self.random_state = self.config.get('models.classification.random_state', 42)
+        
+    def prepare_classification_data(self, df: pd.DataFrame) -> Tuple[pd.DataFrame, List[str], str]:
+        """
+        Prepare data for classification tasks.
+        
+        Args:
+            df: Input DataFrame with features and targets
+            
+        Returns:
+            Tuple of (prepared_data, feature_columns, target_column)
+        """
+        print_section_header("Preparing Classification Data")
+        
+        # Check for target variable
+        target_col = None
+        for col in ['Next_Day_Direction', 'target_direction', 'direction']:
+            if col in df.columns:
+                target_col = col
+                break
+        
+        if target_col is None:
+            # Create target variable if it doesn't exist
+            print("📊 Creating target variable...")
+            df = df.sort_values(['Symbol', 'Date'])
+            df['Next_Day_Return'] = df.groupby('Symbol')['Returns'].shift(-1)
+            df['Next_Day_Direction'] = (df['Next_Day_Return'] > 0).astype(int)
+            target_col = 'Next_Day_Direction'
+        
+        # Select features for classification
+        exclude_cols = [
+            'Date', 'Symbol', 'Sector', 'Open', 'High', 'Low', 'Close', 'Volume',
+            target_col, 'Next_Day_Return'
+        ]
+        
+        # Also exclude any future-looking features
+        future_cols = [col for col in df.columns if any(
+            term in col.lower() for term in ['future_', 'next_', 'forward_', 'target_']
+        )]
+        exclude_cols.extend(future_cols)
+        
+        # Get feature columns
+        feature_cols = [col for col in df.columns if col not in exclude_cols]
+        
+        # Filter out features with too many missing values
+        missing_threshold = 0.3  # 30% missing threshold
+        valid_features = []
+        
+        for col in feature_cols:
+            missing_pct = df[col].isnull().sum() / len(df)
+            if missing_pct < missing_threshold:
+                valid_features.append(col)
+            else:
+                print(f"   Excluding {col}: {missing_pct:.1%} missing")
+        
+        feature_cols = valid_features
+        
+        # Remove rows with missing target
+        clean_df = df.dropna(subset=[target_col])
+        
+        # Remove rows with too many missing features
+        feature_missing = clean_df[feature_cols].isnull().sum(axis=1)
+        max_missing = len(feature_cols) * 0.2  # Allow 20% missing features
+        clean_df = clean_df[feature_missing <= max_missing]
+        
+        # Fill remaining missing values
+        clean_df[feature_cols] = clean_df[feature_cols].fillna(clean_df[feature_cols].median())
+        
+        print(f"📊 Data preparation summary:")
+        print(f"   Samples: {len(df)} → {len(clean_df)}")
+        print(f"   Features: {len(df.columns)} → {len(feature_cols)}")
+        print(f"   Target: {target_col}")
+        
+        # Check class balance
+        class_dist = clean_df[target_col].value_counts()
+        print(f"   Class distribution:")
+        for class_val, count in class_dist.items():
+            pct = count / len(clean_df) * 100
+            direction = "Up" if class_val == 1 else "Down"
+            print(f"     {direction} ({class_val}): {count} ({pct:.1f}%)")
+        
+        return clean_df, feature_cols, target_col
+    
+    def create_time_series_splits(self, df: pd.DataFrame, 
+                                test_size: float = 0.2) -> List[Tuple[np.ndarray, np.ndarray]]:
+        """
+        Create time series cross-validation splits.
+        
+        Args:
+            df: DataFrame with Date column
+            test_size: Fraction of data for testing
+            
+        Returns:
+            List of (train_indices, test_indices) tuples
+        """
+        print_section_header("Creating Time Series Splits")
+        
+        # Sort by date
+        df_sorted = df.sort_values('Date').reset_index(drop=True)
+        
+        # Calculate split points
+        total_days = len(df_sorted['Date'].unique())
+        test_days = int(total_days * test_size)
+        train_days = total_days - test_days
+        
+        # Create expanding window splits
+        splits = []
+        min_train_days = int(total_days * 0.5)  # Minimum 50% for training
+        
+        unique_dates = sorted(df_sorted['Date'].unique())
+        
+        for i in range(self.cv_splits):
+            # Calculate split date
+            train_end_idx = min_train_days + i * (train_days - min_train_days) // (self.cv_splits - 1)
+            train_end_date = unique_dates[train_end_idx]
+            test_start_date = unique_dates[train_end_idx + 1]
+            
+            # Get indices for train and test sets
+            train_mask = df_sorted['Date'] <= train_end_date
+            test_mask = (df_sorted['Date'] > train_end_date) & (df_sorted['Date'] <= unique_dates[min(train_end_idx + test_days, len(unique_dates) - 1)])
+            
+            train_indices = df_sorted[train_mask].index.values
+            test_indices = df_sorted[test_mask].index.values
+            
+            if len(train_indices) > 0 and len(test_indices) > 0:
+                splits.append((train_indices, test_indices))
+                
+                print(f"   Split {i+1}: Train {len(train_indices)} samples "
+                      f"(until {train_end_date.strftime('%Y-%m-%d')}), "
+                      f"Test {len(test_indices)} samples")
+        
+        print(f"✅ Created {len(splits)} time series splits")
+        return splits
+    
+    def select_features(self, X_train: pd.DataFrame, y_train: pd.Series,
+                       method: str = 'rf_importance', k: int = 50) -> List[str]:
+        """
+        Select the most important features for classification.
+        
+        Args:
+            X_train: Training features
+            y_train: Training target
+            method: Feature selection method
+            k: Number of features to select
+            
+        Returns:
+            List of selected feature names
+        """
+        print_section_header(f"Feature Selection - Method: {method}")
+        
+        k = min(k, X_train.shape[1])  # Don't select more features than available
+        
+        if method == 'rf_importance':
+            # Random Forest feature importance
+            rf = RandomForestClassifier(n_estimators=100, random_state=self.random_state, n_jobs=-1)
+            rf.fit(X_train, y_train)
+            
+            feature_importance = pd.DataFrame({
+                'feature': X_train.columns,
+                'importance': rf.feature_importances_
+            }).sort_values('importance', ascending=False)
+            
+            selected_features = feature_importance.head(k)['feature'].tolist()
+            
+        elif method == 'univariate':
+            # Univariate statistical test
+            selector = SelectKBest(score_func=f_classif, k=k)
+            selector.fit(X_train, y_train)
+            
+            selected_features = X_train.columns[selector.get_support()].tolist()
+            
+        elif method == 'rfe':
+            # Recursive Feature Elimination
+            estimator = LogisticRegression(random_state=self.random_state, max_iter=1000)
+            selector = RFE(estimator, n_features_to_select=k)
+            selector.fit(X_train, y_train)
+            
+            selected_features = X_train.columns[selector.get_support()].tolist()
+            
+        else:
+            # Use all features (no selection)
+            selected_features = X_train.columns.tolist()
+        
+        print(f"📊 Feature selection results:")
+        print(f"   Method: {method}")
+        print(f"   Features selected: {len(selected_features)}")
+        print(f"   Top 10 features: {selected_features[:10]}")
+        
+        self.feature_selectors[method] = {
+            'selected_features': selected_features,
+            'k': k,
+            'method': method
+        }
+        
+        return selected_features
+    
+    def train_classification_models(self, X_train: pd.DataFrame, y_train: pd.Series,
+                                  selected_features: List[str]) -> Dict:
+        """
+        Train multiple classification models.
+        
+        Args:
+            X_train: Training features
+            y_train: Training target
+            selected_features: Selected features to use
+            
+        Returns:
+            Dictionary of trained models
+        """
+        print_section_header("Training Classification Models")
+        
+        X_train_selected = X_train[selected_features]
+        
+        # Scale features
+        scaler = StandardScaler()
+        X_train_scaled = scaler.fit_transform(X_train_selected)
+        X_train_scaled = pd.DataFrame(X_train_scaled, columns=selected_features, index=X_train_selected.index)
+        
+        self.scalers['classification'] = scaler
+        
+        models_config = self.config.get('models.classification.algorithms', 
+                                       ['random_forest', 'gradient_boosting', 'logistic_regression'])
+        
+        trained_models = {}
+        
+        for model_name in models_config:
+            print(f"🤖 Training {model_name}...")
+            
+            try:
+                if model_name == 'random_forest':
+                    model = RandomForestClassifier(
+                        n_estimators=200,
+                        max_depth=10,
+                        min_samples_split=10,
+                        min_samples_leaf=5,
+                        random_state=self.random_state,
+                        n_jobs=-1,
+                        class_weight='balanced'
+                    )
+                    
+                elif model_name == 'gradient_boosting':
+                    model = GradientBoostingClassifier(
+                        n_estimators=200,
+                        learning_rate=0.1,
+                        max_depth=6,
+                        min_samples_split=10,
+                        min_samples_leaf=5,
+                        random_state=self.random_state,
+                        subsample=0.8
+                    )
+                    
+                elif model_name == 'logistic_regression':
+                    model = LogisticRegression(
+                        random_state=self.random_state,
+                        max_iter=1000,
+                        class_weight='balanced',
+                        C=1.0
+                    )
+                    
+                elif model_name == 'svm':
+                    model = SVC(
+                        random_state=self.random_state,
+                        probability=True,
+                        class_weight='balanced',
+                        C=1.0,
+                        gamma='scale'
+                    )
+                    
+                else:
+                    print(f"   ⚠️  Unknown model: {model_name}")
+                    continue
+                
+                # Train model
+                model.fit(X_train_scaled, y_train)
+                trained_models[model_name] = model
+                
+                # Basic training metrics
+                train_pred = model.predict(X_train_scaled)
+                train_accuracy = accuracy_score(y_train, train_pred)
+                
+                print(f"   ✅ {model_name}: Training accuracy = {train_accuracy:.3f}")
+                
+            except Exception as e:
+                print(f"   ❌ {model_name} failed: {str(e)}")
+        
+        self.models = trained_models
+        return trained_models
+    
+    def evaluate_models(self, df: pd.DataFrame, feature_cols: List[str], 
+                       target_col: str, time_series_splits: List[Tuple]) -> Dict:
+        """
+        Evaluate models using time series cross-validation.
+        
+        Args:
+            df: Full dataset
+            feature_cols: Feature columns
+            target_col: Target column
+            time_series_splits: Time series splits
+            
+        Returns:
+            Dictionary with evaluation results
+        """
+        print_section_header("Model Evaluation with Time Series CV")
+        
+        evaluation_results = {}
+        
+        for model_name, model in self.models.items():
+            print(f"📊 Evaluating {model_name}...")
+            
+            fold_results = []
+            all_predictions = []
+            all_true_labels = []
+            all_probabilities = []
+            
+            for fold, (train_idx, test_idx) in enumerate(time_series_splits):
+                # Get fold data
+                X_train_fold = df.iloc[train_idx][feature_cols]
+                y_train_fold = df.iloc[train_idx][target_col]
+                X_test_fold = df.iloc[test_idx][feature_cols]
+                y_test_fold = df.iloc[test_idx][target_col]
+                
+                # Handle missing values
+                X_train_fold = X_train_fold.fillna(X_train_fold.median())
+                X_test_fold = X_test_fold.fillna(X_train_fold.median())
+                
+                # Feature selection on training data
+                selected_features = self.select_features(X_train_fold, y_train_fold, method='rf_importance', k=50)
+                
+                # Select and scale features
+                X_train_selected = X_train_fold[selected_features]
+                X_test_selected = X_test_fold[selected_features]
+                
+                # Scale features
+                scaler = StandardScaler()
+                X_train_scaled = scaler.fit_transform(X_train_selected)
+                X_test_scaled = scaler.transform(X_test_selected)
+                
+                # Train model on fold
+                model_fold = self._clone_model(model)
+                model_fold.fit(X_train_scaled, y_train_fold)
+                
+                # Predictions
+                y_pred = model_fold.predict(X_test_scaled)
+                y_proba = model_fold.predict_proba(X_test_scaled)[:, 1] if hasattr(model_fold, 'predict_proba') else y_pred
+                
+                # Calculate metrics
+                fold_metrics = {
+                    'fold': fold,
+                    'accuracy': accuracy_score(y_test_fold, y_pred),
+                    'precision': precision_score(y_test_fold, y_pred, zero_division=0),
+                    'recall': recall_score(y_test_fold, y_pred, zero_division=0),
+                    'f1': f1_score(y_test_fold, y_pred, zero_division=0),
+                    'auc': roc_auc_score(y_test_fold, y_proba) if len(set(y_test_fold)) > 1 else 0.5
+                }
+                
+                fold_results.append(fold_metrics)
+                all_predictions.extend(y_pred)
+                all_true_labels.extend(y_test_fold)
+                all_probabilities.extend(y_proba)
+                
+                print(f"   Fold {fold+1}: Accuracy={fold_metrics['accuracy']:.3f}, "
+                      f"F1={fold_metrics['f1']:.3f}, AUC={fold_metrics['auc']:.3f}")
+            
+            # Aggregate results
+            cv_results = pd.DataFrame(fold_results)
+            
+            # Overall metrics
+            overall_accuracy = accuracy_score(all_true_labels, all_predictions)
+            overall_precision = precision_score(all_true_labels, all_predictions, zero_division=0)
+            overall_recall = recall_score(all_true_labels, all_predictions, zero_division=0)
+            overall_f1 = f1_score(all_true_labels, all_predictions, zero_division=0)
+            overall_auc = roc_auc_score(all_true_labels, all_probabilities) if len(set(all_true_labels)) > 1 else 0.5
+            
+            # Statistical significance test
+            accuracy_pvalue = self._test_accuracy_significance(all_true_labels, all_predictions)
+            
+            model_evaluation = {
+                'model_name': model_name,
+                'cv_results': cv_results,
+                'mean_accuracy': cv_results['accuracy'].mean(),
+                'std_accuracy': cv_results['accuracy'].std(),
+                'mean_f1': cv_results['f1'].mean(),
+                'std_f1': cv_results['f1'].std(),
+                'mean_auc': cv_results['auc'].mean(),
+                'std_auc': cv_results['auc'].std(),
+                'overall_accuracy': overall_accuracy,
+                'overall_precision': overall_precision,
+                'overall_recall': overall_recall,
+                'overall_f1': overall_f1,
+                'overall_auc': overall_auc,
+                'accuracy_pvalue': accuracy_pvalue,
+                'predictions': all_predictions,
+                'true_labels': all_true_labels,
+                'probabilities': all_probabilities,
+                'confusion_matrix': confusion_matrix(all_true_labels, all_predictions).tolist()
+            }
+            
+            evaluation_results[model_name] = model_evaluation
+            
+            print(f"   📊 {model_name} CV Results:")
+            print(f"      Accuracy: {overall_accuracy:.3f} ± {cv_results['accuracy'].std():.3f}")
+            print(f"      F1 Score: {overall_f1:.3f} ± {cv_results['f1'].std():.3f}")
+            print(f"      AUC: {overall_auc:.3f} ± {cv_results['auc'].std():.3f}")
+            print(f"      P-value: {accuracy_pvalue:.4f}")
+        
+        self.results = evaluation_results
+        return evaluation_results
+    
+    def _clone_model(self, model):
+        """Create a copy of the model with same parameters."""
+        model_class = type(model)
+        params = model.get_params()
+        return model_class(**params)
+    
+    def _test_accuracy_significance(self, y_true: List, y_pred: List) -> float:
+        """
+        Test if accuracy is significantly different from random (50%).
+        
+        Args:
+            y_true: True labels
+            y_pred: Predicted labels
+            
+        Returns:
+            P-value for significance test
+        """
+        n_samples = len(y_true)
+        n_correct = sum([1 for true, pred in zip(y_true, y_pred) if true == pred])
+        
+        # Binomial test: H0: accuracy = 0.5
+        p_value = stats.binom_test(n_correct, n_samples, p=0.5, alternative='two-sided')
+        
+        return p_value
+    
+    def analyze_feature_importance(self, model_name: str = None) -> pd.DataFrame:
+        """
+        Analyze feature importance from trained models.
+        
+        Args:
+            model_name: Specific model to analyze (None for best model)
+            
+        Returns:
+            DataFrame with feature importance
+        """
+        print_section_header("Feature Importance Analysis")
+        
+        if model_name is None:
+            # Select best model based on CV performance
+            best_model_name = max(self.results.keys(), 
+                                key=lambda x: self.results[x]['overall_f1'])
+            model_name = best_model_name
+        
+        if model_name not in self.models:
+            print(f"❌ Model {model_name} not found")
+            return pd.DataFrame()
+        
+        model = self.models[model_name]
+        
+        # Get feature importance
+        if hasattr(model, 'feature_importances_'):
+            # Tree-based models
+            importance_scores = model.feature_importances_
+            feature_names = self.feature_selectors.get('rf_importance', {}).get('selected_features', [])
+            
+        elif hasattr(model, 'coef_'):
+            # Linear models
+            importance_scores = np.abs(model.coef_[0])
+            feature_names = self.feature_selectors.get('rf_importance', {}).get('selected_features', [])
+            
+        else:
+            print(f"❌ Model {model_name} doesn't support feature importance")
+            return pd.DataFrame()
+        
+        if len(importance_scores) != len(feature_names):
+            print(f"⚠️  Mismatch in feature count: {len(importance_scores)} vs {len(feature_names)}")
+            feature_names = feature_names[:len(importance_scores)]
+        
+        # Create feature importance dataframe
+        feature_importance_df = pd.DataFrame({
+            'feature': feature_names,
+            'importance': importance_scores
+        }).sort_values('importance', ascending=False)
+        
+        print(f"📊 Feature Importance for {model_name}:")
+        print(f"   Top 10 features:")
+        for i, (_, row) in enumerate(feature_importance_df.head(10).iterrows()):
+            print(f"      {i+1}. {row['feature']}: {row['importance']:.4f}")
+        
+        return feature_importance_df
+    
+    def generate_classification_report(self) -> Dict:
+        """
+        Generate comprehensive classification report.
+        
+        Returns:
+            Dictionary with comprehensive results
+        """
+        print_section_header("Generating Classification Report")
+        
+        if not self.results:
+            print("❌ No evaluation results available")
+            return {}
+        
+        # Model comparison
+        model_comparison = []
+        for model_name, results in self.results.items():
+            model_comparison.append({
+                'Model': model_name,
+                'CV_Accuracy': results['mean_accuracy'],
+                'CV_Accuracy_Std': results['std_accuracy'],
+                'CV_F1': results['mean_f1'],
+                'CV_F1_Std': results['std_f1'],
+                'CV_AUC': results['mean_auc'],
+                'CV_AUC_Std': results['std_auc'],
+                'Overall_Accuracy': results['overall_accuracy'],
+                'Overall_F1': results['overall_f1'],
+                'Overall_AUC': results['overall_auc'],
+                'P_Value': results['accuracy_pvalue'],
+                'Significant': results['accuracy_pvalue'] < 0.05
+            })
+        
+        comparison_df = pd.DataFrame(model_comparison).sort_values('Overall_F1', ascending=False)
+        
+        # Best model
+        best_model = comparison_df.iloc[0]['Model']
+        best_results = self.results[best_model]
+        
+        # Feature importance
+        feature_importance = self.analyze_feature_importance(best_model)
+        
+        report = {
+            'analysis_date': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+            'model_comparison': comparison_df,
+            'best_model': best_model,
+            'best_model_metrics': {
+                'accuracy': best_results['overall_accuracy'],
+                'precision': best_results['overall_precision'],
+                'recall': best_results['overall_recall'],
+                'f1_score': best_results['overall_f1'],
+                'auc': best_results['overall_auc'],
+                'p_value': best_results['accuracy_pvalue'],
+                'statistically_significant': best_results['accuracy_pvalue'] < 0.05
+            },
+            'feature_importance': feature_importance,
+            'confusion_matrix': best_results['confusion_matrix'],
+            'cv_results': best_results['cv_results']
+        }
+        
+        print(f"📊 Classification Report Summary:")
+        print(f"   Best Model: {best_model}")
+        print(f"   Accuracy: {best_results['overall_accuracy']:.3f}")
+        print(f"   F1 Score: {best_results['overall_f1']:.3f}")
+        print(f"   AUC: {best_results['overall_auc']:.3f}")
+        print(f"   Statistical Significance: {'Yes' if best_results['accuracy_pvalue'] < 0.05 else 'No'}")
+        print(f"   Top Feature: {feature_importance.iloc[0]['feature'] if not feature_importance.empty else 'N/A'}")
+        
+        return report
+    
+    def save_models(self, output_dir: str):
+        """
+        Save trained models and preprocessors.
+        
+        Args:
+            output_dir: Directory to save models
+        """
+        output_path = Path(output_dir)
+        output_path.mkdir(parents=True, exist_ok=True)
+        
+        # Save models
+        for model_name, model in self.models.items():
+            model_path = output_path / f"{model_name}_classifier.pkl"
+            joblib.dump(model, model_path)
+            print(f"💾 Saved {model_name} to {model_path}")
+        
+        # Save preprocessors
+        if self.scalers:
+            scaler_path = output_path / "classification_scaler.pkl"
+            joblib.dump(self.scalers, scaler_path)
+        
+        if self.feature_selectors:
+            selector_path = output_path / "feature_selectors.pkl"
+            joblib.dump(self.feature_selectors, selector_path)
+
+def run_classification_pipeline(input_filepath: str, output_dir: str = None):
+    """
+    Run the complete classification pipeline.
+    
+    Args:
+        input_filepath: Path to processed features CSV
+        output_dir: Directory to save results
+    """
+    print("🎯 STARTING CLASSIFICATION PIPELINE")
+    print("=" * 80)
+    
+    with Timer("Complete Classification Pipeline"):
+        # Initialize classifier
+        classifier = StockDirectionClassifier()
+        
+        # Load data
+        print("📂 Loading feature data...")
+        df = pd.read_csv(input_filepath, parse_dates=['Date'])
+        print(f"✅ Loaded data: {df.shape}")
+        
+        # Set up output directory
+        if output_dir is None:
+            output_dir = Path(input_filepath).parent.parent / "results" / "classification"
+        output_path = Path(output_dir)
+        output_path.mkdir(parents=True, exist_ok=True)
+        
+        # Step 1: Prepare data
+        with Timer("Data Preparation"):
+            clean_df, feature_cols, target_col = classifier.prepare_classification_data(df)
+        
+        # Step 2: Create time series splits
+        with Timer("Creating Time Series Splits"):
+            ts_splits = classifier.create_time_series_splits(clean_df)
+        
+        # Step 3: Feature selection and model training
+        with Timer("Model Training"):
+            # Use first split for initial training
+            train_idx, test_idx = ts_splits[0]
+            X_train = clean_df.iloc[train_idx][feature_cols]
+            y_train = clean_df.iloc[train_idx][target_col]
+            
+            # Feature selection
+            selected_features = classifier.select_features(X_train, y_train, method='rf_importance', k=50)
+            
+            # Train models
+            trained_models = classifier.train_classification_models(X_train, y_train, selected_features)
+        
+        # Step 4: Evaluate models
+        with Timer("Model Evaluation"):
+            evaluation_results = classifier.evaluate_models(clean_df, selected_features, target_col, ts_splits)
+        
+        # Step 5: Generate report
+        with Timer("Generating Report"):
+            classification_report = classifier.generate_classification_report()
+        
+        # Step 6: Save results
+        with Timer("Saving Results"):
+            # Save models
+            classifier.save_models(output_path / "models")
+            
+            # Save evaluation results
+            comparison_df = classification_report['model_comparison']
+            comparison_df.to_csv(output_path / "model_comparison.csv", index=False)
+            
+            # Save feature importance
+            feature_importance = classification_report['feature_importance']
+            feature_importance.to_csv(output_path / "feature_importance.csv", index=False)
+            
+            # Save detailed results
+            import json
+            
+            # Prepare results for JSON (convert numpy types)
+            json_results = {}
+            for model_name, results in evaluation_results.items():
+                json_results[model_name] = {
+                    'mean_accuracy': float(results['mean_accuracy']),
+                    'std_accuracy': float(results['std_accuracy']),
+                    'overall_accuracy': float(results['overall_accuracy']),
+                    'overall_f1': float(results['overall_f1']),
+                    'overall_auc': float(results['overall_auc']),
+                    'p_value': float(results['accuracy_pvalue']),
+                    'confusion_matrix': results['confusion_matrix']
+                }
+            
+            with open(output_path / "classification_results.json", 'w') as f:
+                json.dump(json_results, f, indent=2)
+            
+            # Save predictions for analysis
+            best_model = classification_report['best_model']
+            best_results = evaluation_results[best_model]
+            
+            predictions_df = pd.DataFrame({
+                'true_label': best_results['true_labels'],
+                'predicted_label': best_results['predictions'],
+                'probability': best_results['probabilities']
+            })
+            predictions_df.to_csv(output_path / "predictions.csv", index=False)
+            
+            print(f"💾 All results saved to: {output_path}")
+        
+        # Final summary
+        print("\n" + "=" * 80)
+        print("🎯 CLASSIFICATION PIPELINE COMPLETED!")
+        print("=" * 80)
+        
+        best_model = classification_report['best_model']
+        best_metrics = classification_report['best_model_metrics']
+        
+        print(f"📊 Best Model: {best_model}")
+        print(f"🎯 Accuracy: {best_metrics['accuracy']:.3f}")
+        print(f"📈 F1 Score: {best_metrics['f1_score']:.3f}")
+        print(f"📊 AUC: {best_metrics['auc']:.3f}")
+        print(f"🔬 Statistically Significant: {'Yes' if best_metrics['statistically_significant'] else 'No'}")
+        print(f"💾 Results saved to: {output_path}")
+        
+        return classifier, classification_report
+
+if __name__ == "__main__":
+    # Example usage
+    input_file = "/home/claude/data/processed/raw_stock_data_features.csv"
+    
+    try:
+        classifier, report = run_classification_pipeline(input_file)
+        print("\n🎉 Classification pipeline completed successfully!")
+    except FileNotFoundError:
+        print(f"❌ Input file not found: {input_file}")
+        print("🔧 Please run the feature engineering pipeline first!")
