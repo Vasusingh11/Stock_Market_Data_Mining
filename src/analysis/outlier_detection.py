@@ -161,7 +161,17 @@ class OutlierDetector:
         """
         print_section_header("Volume Outlier Detection")
         
-        df_volume = df.copy().sort_values(['Symbol', 'Date'])
+        df_volume = df.copy()
+        
+        # Check if Volume column exists
+        if 'Volume' not in df_volume.columns:
+            print("⚠️  Warning: 'Volume' column not found, skipping volume outlier detection")
+            return df_volume
+        
+        # Sort by Symbol and Date if they exist
+        sort_cols = [col for col in ['Symbol', 'Date'] if col in df_volume.columns]
+        if sort_cols:
+            df_volume = df_volume.sort_values(sort_cols)
         
         # Volume ratio outliers (comparing to moving average)
         if 'Volume_Ratio' in df_volume.columns:
@@ -169,21 +179,32 @@ class OutlierDetector:
             df_volume['Volume_Drought'] = df_volume['Volume_Ratio'] < 0.1
         else:
             # Calculate volume ratio if not available
-            df_volume['Volume_MA_20'] = df_volume.groupby('Symbol')['Volume'].transform(
-                lambda x: x.rolling(20, min_periods=1).mean()
-            )
+            if 'Symbol' in df_volume.columns:
+                df_volume['Volume_MA_20'] = df_volume.groupby('Symbol')['Volume'].transform(
+                    lambda x: x.rolling(20, min_periods=1).mean()
+                )
+            else:
+                df_volume['Volume_MA_20'] = df_volume['Volume'].rolling(20, min_periods=1).mean()
             df_volume['Volume_Ratio'] = df_volume['Volume'] / df_volume['Volume_MA_20']
             df_volume['Volume_Spike'] = df_volume['Volume_Ratio'] > 10
             df_volume['Volume_Drought'] = df_volume['Volume_Ratio'] < 0.1
         
         # Extreme volume changes
-        df_volume['Volume_Change'] = df_volume.groupby('Symbol')['Volume'].pct_change()
+        if 'Symbol' in df_volume.columns:
+            df_volume['Volume_Change'] = df_volume.groupby('Symbol')['Volume'].pct_change()
+        else:
+            df_volume['Volume_Change'] = df_volume['Volume'].pct_change()
         df_volume['Volume_Extreme_Change'] = abs(df_volume['Volume_Change']) > 5  # 500% change
         
         # Z-score based volume outliers
-        df_volume['Volume_ZScore_Outlier'] = df_volume.groupby('Symbol')['Volume'].transform(
-            lambda x: detect_outliers_zscore(np.log1p(x), threshold=3.0)
-        )
+        if 'Symbol' in df_volume.columns:
+            df_volume['Volume_ZScore_Outlier'] = df_volume.groupby('Symbol')['Volume'].transform(
+                lambda x: detect_outliers_zscore(np.log1p(x), threshold=3.0)
+            )
+        else:
+            from scipy import stats
+            z_scores = np.abs(stats.zscore(np.log1p(df_volume['Volume'])))
+            df_volume['Volume_ZScore_Outlier'] = z_scores > 3.0
         
         # Dollar volume outliers (price * volume)
         if 'Dollar_Volume' in df_volume.columns:
@@ -410,10 +431,16 @@ class OutlierDetector:
             # Combine all results
             multi_df = pd.concat(multivariate_results, ignore_index=True)
             
-            # Merge with main dataframe
-            df_multi = df_multi.reset_index().merge(
+            # Merge with main dataframe - keep the original index
+            df_multi = df_multi.merge(
                 multi_df, left_index=True, right_on='Index', how='left'
             )
+            
+            # Drop duplicate Symbol column if it exists
+            if 'Symbol_y' in df_multi.columns:
+                df_multi = df_multi.drop(columns=['Symbol_y'])
+            if 'Symbol_x' in df_multi.columns:
+                df_multi = df_multi.rename(columns={'Symbol_x': 'Symbol'})
             
             # Fill missing values
             outlier_cols = ['LOF_Outlier', 'IsoForest_Outlier', 'DBSCAN_Outlier', 'Mahalanobis_Outlier']
@@ -454,7 +481,28 @@ class OutlierDetector:
         """
         print_section_header("Temporal Outlier Detection")
         
-        df_temporal = df.copy().sort_values(['Symbol', 'Date'])
+        df_temporal = df.copy()
+        
+        # Ensure Symbol and Date columns exist
+        if 'Symbol' not in df_temporal.columns:
+            print("⚠️  Warning: 'Symbol' column not found, skipping temporal outlier detection")
+            return df_temporal
+        
+        if 'Date' not in df_temporal.columns:
+            print("⚠️  Warning: 'Date' column not found, skipping temporal outlier detection")
+            return df_temporal
+        
+        # Sort by Symbol and Date
+        df_temporal = df_temporal.sort_values(['Symbol', 'Date'])
+        
+        # Ensure Date column is datetime type
+        if not pd.api.types.is_datetime64_any_dtype(df_temporal['Date']):
+            try:
+                df_temporal['Date'] = pd.to_datetime(df_temporal['Date'])
+                print("✅ Converted Date column to datetime")
+            except Exception as e:
+                print(f"⚠️  Warning: Could not convert Date to datetime: {e}")
+                return df_temporal
         
         # Add time-based features
         df_temporal['DayOfWeek'] = df_temporal['Date'].dt.dayofweek
@@ -626,6 +674,12 @@ class OutlierDetector:
         
         # Create outlier event summary
         outlier_events = []
+        
+        # Check if required columns exist
+        required_cols = ['Date', 'Symbol', 'Master_Outlier_Any']
+        if not all(col in df_summary.columns for col in required_cols):
+            print("⚠️  Warning: Missing required columns for outlier event summary")
+            df_summary['Master_Outlier_Any'] = False
         
         for _, row in df_summary[df_summary.get('Master_Outlier_Any', False) == True].iterrows():
             event = {

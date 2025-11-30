@@ -791,11 +791,9 @@ def run_behavioral_clustering_pipeline(input_filepath: str, output_dir: str = No
             def convert_numpy(obj):
                 if isinstance(obj, np.ndarray):
                     return obj.tolist()
-                elif isinstance(obj, (np.int_, np.intc, np.intp, np.int8,
-                                    np.int16, np.int32, np.int64, np.uint8,
-                                    np.uint16, np.uint32, np.uint64)):
+                elif isinstance(obj, np.integer):
                     return int(obj)
-                elif isinstance(obj, (np.float_, np.float16, np.float32, np.float64)):
+                elif isinstance(obj, np.floating):
                     return float(obj)
                 elif isinstance(obj, dict):
                     return {key: convert_numpy(value) for key, value in obj.items()}
@@ -819,7 +817,7 @@ def run_behavioral_clustering_pipeline(input_filepath: str, output_dir: str = No
                 json.dump(clustering_summary, f, indent=2)
             
             # Save feature importance (based on cluster separation)
-            feature_importance = analyzer._calculate_feature_importance(
+            feature_importance = _calculate_feature_importance(
                 profiles_df[feature_cols], clustering_results
             )
             
@@ -850,50 +848,50 @@ def run_behavioral_clustering_pipeline(input_filepath: str, output_dir: str = No
         print(f"💾 Results saved to: {output_path}")
         
         return cluster_profiles, cluster_analysis, clustering_results
+
+def _calculate_feature_importance(feature_data: pd.DataFrame, 
+                                clustering_results: Dict) -> Dict:
+    """Calculate feature importance based on cluster separation."""
+    # Use the best clustering result
+    best_method = max(clustering_results.keys(), 
+                     key=lambda x: clustering_results[x].get('silhouette_score', -1))
+    labels = clustering_results[best_method]['labels']
     
-    def _calculate_feature_importance(self, feature_data: pd.DataFrame, 
-                                    clustering_results: Dict) -> Dict:
-        """Calculate feature importance based on cluster separation."""
-        # Use the best clustering result
-        best_method = max(clustering_results.keys(), 
-                         key=lambda x: clustering_results[x].get('silhouette_score', -1))
-        labels = clustering_results[best_method]['labels']
+    feature_importance = {}
+    
+    for feature in feature_data.columns:
+        values = feature_data[feature].fillna(0)
         
-        feature_importance = {}
+        # Calculate between-cluster variance vs within-cluster variance
+        overall_variance = np.var(values)
+        if overall_variance == 0:
+            feature_importance[feature] = 0
+            continue
         
-        for feature in feature_data.columns:
-            values = feature_data[feature].fillna(0)
-            
-            # Calculate between-cluster variance vs within-cluster variance
-            overall_variance = np.var(values)
-            if overall_variance == 0:
-                feature_importance[feature] = 0
-                continue
-            
-            # Between-cluster variance
-            cluster_means = []
-            cluster_sizes = []
-            
-            for cluster_id in set(labels):
-                if cluster_id != -1:  # Skip noise points
-                    cluster_values = values[np.array(labels) == cluster_id]
-                    if len(cluster_values) > 0:
-                        cluster_means.append(np.mean(cluster_values))
-                        cluster_sizes.append(len(cluster_values))
-            
-            if len(cluster_means) > 1:
-                weighted_mean = np.average(cluster_means, weights=cluster_sizes)
-                between_variance = np.average(
-                    [(mean - weighted_mean)**2 for mean in cluster_means],
-                    weights=cluster_sizes
-                )
-                
-                # Feature importance as ratio
-                feature_importance[feature] = between_variance / overall_variance
-            else:
-                feature_importance[feature] = 0
+        # Between-cluster variance
+        cluster_means = []
+        cluster_sizes = []
         
-        return feature_importance
+        for cluster_id in set(labels):
+            if cluster_id != -1:  # Skip noise points
+                cluster_values = values[np.array(labels) == cluster_id]
+                if len(cluster_values) > 0:
+                    cluster_means.append(np.mean(cluster_values))
+                    cluster_sizes.append(len(cluster_values))
+        
+        if len(cluster_means) > 1:
+            weighted_mean = np.average(cluster_means, weights=cluster_sizes)
+            between_variance = np.average(
+                [(mean - weighted_mean)**2 for mean in cluster_means],
+                weights=cluster_sizes
+            )
+            
+            # Feature importance as ratio
+            feature_importance[feature] = between_variance / overall_variance
+        else:
+            feature_importance[feature] = 0
+    
+    return feature_importance
 
 if __name__ == "__main__":
     # Example usage

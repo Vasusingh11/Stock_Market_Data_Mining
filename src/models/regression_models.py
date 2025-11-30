@@ -93,6 +93,13 @@ class StockReturnRegressor:
         # Get feature columns
         feature_cols = [col for col in df.columns if col not in exclude_cols]
         
+        # Filter out non-numeric columns
+        numeric_cols = df[feature_cols].select_dtypes(include=[np.number]).columns.tolist()
+        non_numeric_cols = set(feature_cols) - set(numeric_cols)
+        if non_numeric_cols:
+            print(f"   Excluding {len(non_numeric_cols)} non-numeric columns: {list(non_numeric_cols)[:5]}...")
+        feature_cols = numeric_cols
+        
         # Filter out features with too many missing values
         missing_threshold = 0.3
         valid_features = []

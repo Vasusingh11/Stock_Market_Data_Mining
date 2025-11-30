@@ -21,11 +21,27 @@ data/processed/*.csv
 *.pkl
 *.pickle
 
-# Results (keep structure, ignore files)
+# Results (keep structure, ignore large files)
 results/figures/*.png
 results/figures/*.jpg
 results/tables/*.csv
 results/models/*.pkl
+results/outliers/*.csv
+results/outliers/*.json
+results/clustering/*.csv
+results/clustering/*.json
+results/classification/*.csv
+results/classification/*.pkl
+results/regression_*/*.csv
+results/regression_*/*.pkl
+results/visualizations/**/*.png
+results/visualizations/**/*.html
+results/correlation/*.csv
+results/correlation/*.json
+
+# Keep only summary files and smaller reports
+!results/EXECUTIVE_SUMMARY.md
+!results/PROJECT_METADATA.json
 
 # IDE
 .vscode/

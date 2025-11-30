@@ -368,10 +368,37 @@ class Config:
     
     def get(self, key, default=None):
         """Get configuration value by key."""
+        # Data configuration
         if key == 'data.min_data_points':
             return MIN_DATA_POINTS
         if key == 'data.min_quality_score':
             return MIN_QUALITY_SCORE
+        
+        # Analysis configuration
+        if key == 'analysis.outlier_contamination':
+            return ISOLATION_CONTAMINATION
+        if key == 'analysis.n_clusters':
+            return N_CLUSTERS_BEHAVIORAL
+        if key == 'analysis.correlation_threshold':
+            return CORRELATION_THRESHOLD
+        if key == 'analysis.basket_threshold':
+            return BASKET_THRESHOLD
+        
+        # Model configuration
+        if key == 'models.classification.cv_splits':
+            return N_CV_SPLITS
+        if key == 'models.classification.random_state':
+            return RANDOM_STATE
+        if key == 'models.classification.algorithms':
+            return ['random_forest', 'gradient_boosting', 'logistic_regression']
+        
+        if key == 'models.regression.cv_splits':
+            return N_CV_SPLITS
+        if key == 'models.regression.random_state':
+            return RANDOM_STATE
+        if key == 'models.regression.algorithms':
+            return ['random_forest', 'ridge', 'gradient_boosting']
+        
         return default
         
     def get_data_paths(self):

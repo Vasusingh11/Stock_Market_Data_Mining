@@ -97,6 +97,13 @@ class StockDirectionClassifier:
         # Get feature columns
         feature_cols = [col for col in df.columns if col not in exclude_cols]
         
+        # Filter out non-numeric columns
+        numeric_cols = df[feature_cols].select_dtypes(include=[np.number]).columns.tolist()
+        non_numeric_cols = set(feature_cols) - set(numeric_cols)
+        if non_numeric_cols:
+            print(f"   Excluding {len(non_numeric_cols)} non-numeric columns: {list(non_numeric_cols)[:5]}...")
+        feature_cols = numeric_cols
+        
         # Filter out features with too many missing values
         missing_threshold = 0.3  # 30% missing threshold
         valid_features = []
@@ -482,7 +489,14 @@ class StockDirectionClassifier:
         n_correct = sum([1 for true, pred in zip(y_true, y_pred) if true == pred])
         
         # Binomial test: H0: accuracy = 0.5
-        p_value = stats.binom_test(n_correct, n_samples, p=0.5, alternative='two-sided')
+        # Updated for scipy >= 1.12.0 (binom_test was deprecated)
+        try:
+            # Try new API first (scipy >= 1.7.0)
+            result = stats.binomtest(n_correct, n_samples, p=0.5, alternative='two-sided')
+            p_value = result.pvalue
+        except AttributeError:
+            # Fall back to old API for older scipy versions
+            p_value = stats.binom_test(n_correct, n_samples, p=0.5, alternative='two-sided')
         
         return p_value
     
