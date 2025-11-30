@@ -1,0 +1,27 @@
+{
+  "analysis_date": "2025-11-29 21:35:30",
+  "parameters": {
+    "correlation_threshold": 0.7,
+    "basket_threshold": 0.6
+  },
+  "high_correlation_pairs": {
+    "total_pairs": 77,
+    "positive_pairs": 77,
+    "negative_pairs": 0,
+    "same_sector_pairs": 77,
+    "cross_sector_pairs": 0,
+    "avg_correlation": 0.7745258746164396,
+    "max_correlation": 0.8755064083696528
+  },
+  "sector_analysis": {
+    "sectors_analyzed": 6,
+    "avg_within_sector_correlation": 0.5754369825900234,
+    "most_correlated_sector": "financials"
+  },
+  "significance_testing": {
+    "pairs_tested": 77,
+    "significant_at_05": "77",
+    "significant_at_01": "77",
+    "avg_p_value": 1.9125657057524696e-221
+  }
+}

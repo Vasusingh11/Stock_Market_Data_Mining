@@ -1,0 +1,103 @@
+{
+  "project_info": {
+    "name": "Stock Market Analytics Using Descriptive and Predictive Data Mining",
+    "team": [
+      "Puru Saluja",
+      "Vasu Singh"
+    ],
+    "completion_date": "2025-11-29T21:39:09.221876",
+    "version": "1.0.0"
+  },
+  "pipeline_execution": {
+    "total_steps": 10,
+    "successful_steps": 5,
+    "failed_steps": 4,
+    "execution_log": [
+      {
+        "timestamp": "2025-11-29 21:35:07",
+        "step": "Data Collection",
+        "status": "SUCCESS",
+        "details": "Shape: (89160, 22)"
+      },
+      {
+        "timestamp": "2025-11-29 21:35:10",
+        "step": "Data Cleaning",
+        "status": "SUCCESS",
+        "details": "Shape: (89160, 27), Quality: 99.2/100"
+      },
+      {
+        "timestamp": "2025-11-29 21:35:26",
+        "step": "Feature Engineering",
+        "status": "SUCCESS",
+        "details": "Shape: (89160, 140), Added 113 features"
+      },
+      {
+        "timestamp": "2025-11-29 21:35:30",
+        "step": "Correlation Analysis",
+        "status": "SUCCESS",
+        "details": "Found 77 pairs, 0 baskets"
+      },
+      {
+        "timestamp": "2025-11-29 21:35:48",
+        "step": "Outlier Detection",
+        "status": "ERROR",
+        "details": "'Symbol'"
+      },
+      {
+        "timestamp": "2025-11-29 21:36:10",
+        "step": "Behavioral Clustering",
+        "status": "ERROR",
+        "details": "`np.float_` was removed in the NumPy 2.0 release. Use `np.float64` instead."
+      },
+      {
+        "timestamp": "2025-11-29 21:38:46",
+        "step": "Classification Modeling",
+        "status": "ERROR",
+        "details": "Cannot convert [['Low' 'Low' 'Low' ... 'Low' 'Low' 'Low']\n ['nan_Low' 'nan_Low' 'nan_Low' ... 'Neutral_Low' 'Neutral_Low'\n  'Neutral_Low']] to numeric"
+      },
+      {
+        "timestamp": "2025-11-29 21:38:58",
+        "step": "Regression Modeling",
+        "status": "ERROR",
+        "details": "Cannot convert [['Low' 'Low' 'Low' ... 'Low' 'Low' 'Low']\n ['nan_Low' 'nan_Low' 'nan_Low' ... 'Neutral_Low' 'Neutral_Low'\n  'Neutral_Low']] to numeric"
+      },
+      {
+        "timestamp": "2025-11-29 21:39:09",
+        "step": "Visualization Generation",
+        "status": "SUCCESS",
+        "details": "All visualizations generated"
+      }
+    ]
+  },
+  "data_summary": {
+    "raw_data_shape": [
+      89160,
+      22
+    ],
+    "final_data_shape": [
+      89160,
+      140
+    ],
+    "data_quality_score": 99.19246298788694
+  },
+  "results_summary": {
+    "correlation_pairs": 77,
+    "outlier_events": 0,
+    "behavioral_clusters": 0,
+    "classification_accuracy": null,
+    "regression_r2_returns": null,
+    "regression_r2_volatility": null
+  },
+  "file_outputs": {
+    "results_directory": "C:\\Users\\psaluja1\\Desktop\\Stock_Market_Data_Mining\\results",
+    "total_files_generated": 25,
+    "key_outputs": {
+      "executive_summary": "C:\\Users\\psaluja1\\Desktop\\Stock_Market_Data_Mining\\results\\EXECUTIVE_SUMMARY.md",
+      "correlation_analysis": "C:\\Users\\psaluja1\\Desktop\\Stock_Market_Data_Mining\\results\\correlation",
+      "outlier_detection": "",
+      "behavioral_clustering": "",
+      "classification_models": "",
+      "visualizations": "C:\\Users\\psaluja1\\Desktop\\Stock_Market_Data_Mining\\results\\visualizations"
+    }
+  }
+}

@@ -391,7 +391,7 @@ class MasterPipeline:
                 
                 # Save to file
                 report_path = self.results_dir / "EXECUTIVE_SUMMARY.md"
-                with open(report_path, 'w') as f:
+                with open(report_path, 'w', encoding='utf-8') as f:
                     f.write(report_content)
                 
                 # Generate metadata
@@ -432,7 +432,7 @@ This comprehensive stock market analytics project combines descriptive and predi
 - **Raw Data Shape:** {self.pipeline_state.get('raw_data_shape', 'N/A')}
 - **Cleaned Data Shape:** {self.pipeline_state.get('cleaned_data_shape', 'N/A')}
 - **Final Feature Set:** {self.pipeline_state.get('featured_data_shape', 'N/A')}
-- **Data Quality Score:** {self.pipeline_state.get('data_quality_score', 'N/A'):.1f}/100
+- **Data Quality Score:** {self.pipeline_state.get('data_quality_score', 'N/A') if isinstance(self.pipeline_state.get('data_quality_score'), str) else f"{self.pipeline_state.get('data_quality_score', 0):.1f}"}/100
 
 ### 🔗 Correlation Analysis Results
 """

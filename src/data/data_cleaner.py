@@ -83,7 +83,7 @@ class DataCleaner:
         
         # Check OHLCV data integrity
         ohlc_issues = self._check_ohlcv_integrity(df)
-        quality_report['ohlcv_issues'] = ohlcv_issues
+        quality_report['ohlcv_issues'] = ohlc_issues
         
         # Check for outliers
         outlier_analysis = self._analyze_outliers(df)
@@ -357,6 +357,9 @@ class DataCleaner:
         
         # Flag 4: Data freshness (older than expected)
         max_date = df_flagged['Date'].max()
+        # Handle timezone awareness
+        if pd.notna(max_date) and hasattr(max_date, 'tzinfo') and max_date.tzinfo is not None:
+            max_date = max_date.tz_localize(None)
         days_old = (pd.Timestamp.now() - max_date).days
         if days_old > 7:
             print(f"   ⚠️  Data is {days_old} days old")

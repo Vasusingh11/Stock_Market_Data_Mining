@@ -8,6 +8,7 @@ Modify these values to customize the analysis.
 
 import os
 from datetime import datetime
+from pathlib import Path
 
 # ============================================================================
 # PROJECT PATHS
@@ -338,6 +339,56 @@ def validate_config():
 # ============================================================================
 # EXPORT CONFIGURATION
 # ============================================================================
+
+# ============================================================================
+# CONFIG CLASS WRAPPER
+# ============================================================================
+
+class Config:
+    """Configuration wrapper class."""
+    
+    def __init__(self):
+        pass
+        
+    def get_all_symbols(self):
+        return get_all_tickers()
+    
+    def get_date_range(self):
+        return START_DATE, END_DATE
+    
+    def ensure_directories_exist(self):
+        for directory in [DATA_RAW, DATA_PROCESSED, DATA_EXTERNAL,
+                         FIGURES_CORRELATION, FIGURES_CLUSTERING, FIGURES_MODELS, FIGURES_STRATEGIES,
+                         RESULTS_CSV, RESULTS_JSON, REPORTS_ROOT]:
+            os.makedirs(directory, exist_ok=True)
+            
+    def get_sector_for_symbol(self, symbol):
+        mapping = get_sector_mapping()
+        return mapping.get(symbol, 'Unknown')
+    
+    def get(self, key, default=None):
+        """Get configuration value by key."""
+        if key == 'data.min_data_points':
+            return MIN_DATA_POINTS
+        if key == 'data.min_quality_score':
+            return MIN_QUALITY_SCORE
+        return default
+        
+    def get_data_paths(self):
+        """Get data paths as Path objects."""
+        return {
+            'raw_data': Path(DATA_RAW),
+            'processed_data': Path(DATA_PROCESSED),
+            'external_data': Path(DATA_EXTERNAL)
+        }
+    
+    def get_stock_universe(self):
+        """Get stock universe with sector information."""
+        return STOCK_UNIVERSE
+
+def get_config():
+    """Get configuration instance."""
+    return Config()
 
 if __name__ == "__main__":
     print("\n" + "="*70)

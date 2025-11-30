@@ -17,7 +17,7 @@ import sys
 
 # Add parent directory to path for imports
 sys.path.append(str(Path(__file__).parent.parent))
-from utils.config import validate_config
+from utils.config import validate_config, get_config
 from utils.helpers import Timer, print_section_header, save_dataframe
 
 warnings.filterwarnings('ignore')
@@ -207,7 +207,7 @@ class StockDataCollector:
         
         # Group by symbol for calculations
         df['Returns'] = df.groupby('Symbol')['Close'].pct_change()
-        df['Log_Returns'] = df.groupby('Symbol')['Close'].apply(lambda x: np.log(x / x.shift(1)))
+        df['Log_Returns'] = df.groupby('Symbol')['Close'].transform(lambda x: np.log(x / x.shift(1)))
         
         # Price features
         df['Price_Range'] = df['High'] - df['Low']
