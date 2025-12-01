@@ -446,7 +446,8 @@ class FeatureEngineer:
             print("   ⚠️  Date column not found, skipping cross-sectional features")
             return df_features
             
-        df_features['Date'] = pd.to_datetime(df_features['Date'])
+        # Convert Date to datetime, handling timezone-aware dates
+        df_features['Date'] = pd.to_datetime(df_features['Date'], utc=True).dt.tz_localize(None)
         
         # Market breadth indicators
         print("   📈 Creating market breadth indicators...")
