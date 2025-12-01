@@ -922,7 +922,6 @@ def run_classification_pipeline(input_filepath: str, output_dir: str = None):
             if scaler is not None:
                 X_train_selected = X_train[selected_features]
                 from sklearn.preprocessing import StandardScaler
-                import pandas as pd
                 X_train_scaled = pd.DataFrame(
                     scaler.transform(X_train_selected),
                     columns=selected_features,
