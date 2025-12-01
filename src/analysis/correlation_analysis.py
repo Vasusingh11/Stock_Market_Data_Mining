@@ -243,9 +243,14 @@ class CorrelationAnalyzer:
         regime_df = df.merge(spy_data, on='Date', how='left')
         
         # Calculate rolling correlation with market
-        regime_df['Market_Correlation'] = regime_df.groupby('Symbol').apply(
-            lambda x: x['Returns'].rolling(window=window, min_periods=20).corr(x['Market_Returns'])
-        ).values
+        # Use a proper function to calculate rolling correlation per symbol
+        def calc_rolling_corr(group):
+            if 'Returns' in group.columns and 'Market_Returns' in group.columns:
+                return group['Returns'].rolling(window=window, min_periods=20).corr(group['Market_Returns'])
+            else:
+                return pd.Series([np.nan] * len(group), index=group.index)
+        
+        regime_df['Market_Correlation'] = regime_df.groupby('Symbol', group_keys=False).apply(calc_rolling_corr)
         
         # Calculate average market correlation across all stocks
         avg_market_corr = regime_df.groupby('Date')['Market_Correlation'].mean()
