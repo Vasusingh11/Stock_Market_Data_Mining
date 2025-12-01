@@ -422,16 +422,23 @@ class FeatureEngineer:
             # Multi-timeframe sentiment
             print("   📊 Creating multi-timeframe sentiment features...")
             for window in [3, 7, 14]:
-                df_features[f'Sentiment_MA_{window}'] = df_features.groupby('Symbol')['Sentiment_Score'].rolling(window).mean().reset_index(0, drop=True)
-                df_features[f'Sentiment_Std_{window}'] = df_features.groupby('Symbol')['Sentiment_Score'].rolling(window).std().reset_index(0, drop=True)
+                df_features[f'Sentiment_MA_{window}'] = df_features.groupby('Symbol')['Sentiment_Score'].transform(
+                    lambda x: x.rolling(window, min_periods=1).mean()
+                )
+                df_features[f'Sentiment_Std_{window}'] = df_features.groupby('Symbol')['Sentiment_Score'].transform(
+                    lambda x: x.rolling(window, min_periods=1).std()
+                )
                 self.created_features.extend([f'Sentiment_MA_{window}', f'Sentiment_Std_{window}'])
             
             # Sentiment momentum and divergence
             df_features['Sentiment_Momentum'] = df_features.groupby('Symbol')['Sentiment_Score'].diff(3)
-            df_features['Sentiment_Divergence'] = df_features['Sentiment_Score'] - df_features['Sentiment_MA_14']
+            # Only create divergence if MA_14 exists (it should from the loop above)
+            if 'Sentiment_MA_14' in df_features.columns:
+                df_features['Sentiment_Divergence'] = df_features['Sentiment_Score'] - df_features['Sentiment_MA_14']
+                self.created_features.append('Sentiment_Divergence')
             df_features['Sentiment_Acceleration'] = df_features.groupby('Symbol')['Sentiment_Momentum'].diff()
             
-            self.created_features.extend(['Sentiment_Momentum', 'Sentiment_Divergence', 'Sentiment_Acceleration'])
+            self.created_features.extend(['Sentiment_Momentum', 'Sentiment_Acceleration'])
             self.feature_count += 9
         
         # Ensure Date is datetime
@@ -502,14 +509,24 @@ class FeatureEngineer:
         # Technical pattern features
         print("   📉 Creating technical pattern features...")
         for window in [5, 10, 20]:
-            df_features[f'High_High_{window}'] = (df_features.groupby('Symbol')['High'].rolling(window).max().reset_index(0, drop=True) == df_features['High']).astype(int)
-            df_features[f'Low_Low_{window}'] = (df_features.groupby('Symbol')['Low'].rolling(window).min().reset_index(0, drop=True) == df_features['Low']).astype(int)
+            rolling_high = df_features.groupby('Symbol')['High'].transform(
+                lambda x: x.rolling(window, min_periods=1).max()
+            )
+            rolling_low = df_features.groupby('Symbol')['Low'].transform(
+                lambda x: x.rolling(window, min_periods=1).min()
+            )
+            df_features[f'High_High_{window}'] = (rolling_high == df_features['High']).astype(int)
+            df_features[f'Low_Low_{window}'] = (rolling_low == df_features['Low']).astype(int)
             self.created_features.extend([f'High_High_{window}', f'Low_Low_{window}'])
         
         # Support/Resistance levels
         for window in [10, 20, 50]:
-            df_features[f'Support_{window}'] = df_features.groupby('Symbol')['Low'].rolling(window).min().reset_index(0, drop=True)
-            df_features[f'Resistance_{window}'] = df_features.groupby('Symbol')['High'].rolling(window).max().reset_index(0, drop=True)
+            df_features[f'Support_{window}'] = df_features.groupby('Symbol')['Low'].transform(
+                lambda x: x.rolling(window, min_periods=1).min()
+            )
+            df_features[f'Resistance_{window}'] = df_features.groupby('Symbol')['High'].transform(
+                lambda x: x.rolling(window, min_periods=1).max()
+            )
             df_features[f'Distance_Support_{window}'] = (df_features['Close'] - df_features[f'Support_{window}']) / df_features['Close']
             df_features[f'Distance_Resistance_{window}'] = (df_features[f'Resistance_{window}'] - df_features['Close']) / df_features['Close']
             self.created_features.extend([
