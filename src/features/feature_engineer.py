@@ -401,6 +401,129 @@ class FeatureEngineer:
         
         return df_features
     
+    def create_advanced_market_features(self, df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Create sophisticated market-based features for improved predictions.
+        
+        Args:
+            df: Input DataFrame
+            
+        Returns:
+            DataFrame with advanced market features
+        """
+        print_section_header("Creating Advanced Market Features")
+        
+        df_features = df.copy().sort_values(['Symbol', 'Date'])
+        
+        # Check if we have Sentiment_Score
+        has_sentiment = 'Sentiment_Score' in df_features.columns
+        
+        if has_sentiment:
+            # Multi-timeframe sentiment
+            print("   📊 Creating multi-timeframe sentiment features...")
+            for window in [3, 7, 14]:
+                df_features[f'Sentiment_MA_{window}'] = df_features.groupby('Symbol')['Sentiment_Score'].rolling(window).mean().reset_index(0, drop=True)
+                df_features[f'Sentiment_Std_{window}'] = df_features.groupby('Symbol')['Sentiment_Score'].rolling(window).std().reset_index(0, drop=True)
+                self.created_features.extend([f'Sentiment_MA_{window}', f'Sentiment_Std_{window}'])
+            
+            # Sentiment momentum and divergence
+            df_features['Sentiment_Momentum'] = df_features.groupby('Symbol')['Sentiment_Score'].diff(3)
+            df_features['Sentiment_Divergence'] = df_features['Sentiment_Score'] - df_features['Sentiment_MA_14']
+            df_features['Sentiment_Acceleration'] = df_features.groupby('Symbol')['Sentiment_Momentum'].diff()
+            
+            self.created_features.extend(['Sentiment_Momentum', 'Sentiment_Divergence', 'Sentiment_Acceleration'])
+            self.feature_count += 9
+        
+        # Ensure Date is datetime
+        if 'Date' not in df_features.columns:
+            print("   ⚠️  Date column not found, skipping cross-sectional features")
+            return df_features
+            
+        df_features['Date'] = pd.to_datetime(df_features['Date'])
+        
+        # Market breadth indicators
+        print("   📈 Creating market breadth indicators...")
+        daily_stats = df_features.groupby('Date').agg({
+            'Returns': ['mean', 'std', lambda x: (x > 0).sum() / len(x)],
+            'Volume_Ratio': 'mean'
+        })
+        
+        daily_stats.columns = ['Market_Return', 'Market_Volatility', 'Market_Breadth', 'Market_Volume']
+        daily_stats = daily_stats.reset_index()
+        
+        # Add market sentiment if available
+        if has_sentiment:
+            market_sentiment = df_features.groupby('Date')['Sentiment_Score'].mean().reset_index()
+            market_sentiment.columns = ['Date', 'Market_Sentiment']
+            daily_stats = daily_stats.merge(market_sentiment, on='Date', how='left')
+        
+        # Merge back
+        df_features = df_features.merge(daily_stats, on='Date', how='left')
+        
+        # Relative performance
+        df_features['Relative_Return'] = df_features['Returns'] - df_features['Market_Return']
+        df_features['Relative_Volume'] = df_features['Volume_Ratio'] - df_features['Market_Volume']
+        
+        feature_list = ['Market_Return', 'Market_Volatility', 'Market_Breadth', 'Market_Volume', 
+                       'Relative_Return', 'Relative_Volume']
+        
+        if has_sentiment:
+            df_features['Relative_Sentiment'] = df_features['Sentiment_Score'] - df_features['Market_Sentiment']
+            feature_list.append('Relative_Sentiment')
+        
+        self.created_features.extend(feature_list)
+        self.feature_count += len(feature_list)
+        
+        # Sector-specific features
+        if 'Sector' in df_features.columns:
+            print("   🏢 Creating sector-specific features...")
+            sector_stats = df_features.groupby(['Date', 'Sector']).agg({
+                'Returns': 'mean',
+                'Volume_Ratio': 'mean'
+            }).reset_index()
+            
+            sector_stats.columns = ['Date', 'Sector', 'Sector_Return', 'Sector_Volume']
+            
+            if has_sentiment:
+                sector_sentiment = df_features.groupby(['Date', 'Sector'])['Sentiment_Score'].mean().reset_index()
+                sector_sentiment.columns = ['Date', 'Sector', 'Sector_Sentiment']
+                sector_stats = sector_stats.merge(sector_sentiment, on=['Date', 'Sector'], how='left')
+            
+            df_features = df_features.merge(sector_stats, on=['Date', 'Sector'], how='left')
+            
+            # Stock vs sector performance
+            df_features['Stock_vs_Sector_Return'] = df_features['Returns'] - df_features['Sector_Return']
+            df_features['Stock_vs_Sector_Volume'] = df_features['Volume_Ratio'] - df_features['Sector_Volume']
+            
+            sector_feature_list = ['Sector_Return', 'Sector_Volume', 'Stock_vs_Sector_Return', 'Stock_vs_Sector_Volume']
+            self.created_features.extend(sector_feature_list)
+            self.feature_count += len(sector_feature_list)
+        
+        # Technical pattern features
+        print("   📉 Creating technical pattern features...")
+        for window in [5, 10, 20]:
+            df_features[f'High_High_{window}'] = (df_features.groupby('Symbol')['High'].rolling(window).max().reset_index(0, drop=True) == df_features['High']).astype(int)
+            df_features[f'Low_Low_{window}'] = (df_features.groupby('Symbol')['Low'].rolling(window).min().reset_index(0, drop=True) == df_features['Low']).astype(int)
+            self.created_features.extend([f'High_High_{window}', f'Low_Low_{window}'])
+        
+        # Support/Resistance levels
+        for window in [10, 20, 50]:
+            df_features[f'Support_{window}'] = df_features.groupby('Symbol')['Low'].rolling(window).min().reset_index(0, drop=True)
+            df_features[f'Resistance_{window}'] = df_features.groupby('Symbol')['High'].rolling(window).max().reset_index(0, drop=True)
+            df_features[f'Distance_Support_{window}'] = (df_features['Close'] - df_features[f'Support_{window}']) / df_features['Close']
+            df_features[f'Distance_Resistance_{window}'] = (df_features[f'Resistance_{window}'] - df_features['Close']) / df_features['Close']
+            self.created_features.extend([
+                f'Support_{window}', f'Resistance_{window}', 
+                f'Distance_Support_{window}', f'Distance_Resistance_{window}'
+            ])
+        
+        self.feature_count += 18  # 6 pattern + 12 support/resistance
+        
+        new_features = len([c for c in df_features.columns if c in self.created_features[-50:]])
+        print(f"✅ Created {new_features} advanced market features")
+        
+        return df_features
+    
     def create_market_features(self, df: pd.DataFrame) -> pd.DataFrame:
         """
         Create market-wide features and sector features.
@@ -765,6 +888,10 @@ def run_feature_engineering_pipeline(input_filepath: str, output_filepath: str =
         # Step 5: Create market features
         with Timer("Creating Market Features"):
             df = engineer.create_market_features(df)
+        
+        # Step 5b: Create advanced market features
+        with Timer("Creating Advanced Market Features"):
+            df = engineer.create_advanced_market_features(df)
         
         # Step 6: Create momentum features
         with Timer("Creating Momentum Features"):

@@ -5,64 +5,64 @@
       "Puru Saluja",
       "Vasu Singh"
     ],
-    "completion_date": "2025-11-29T21:39:09.221876",
+    "completion_date": "2025-11-30T14:41:00.387330",
     "version": "1.0.0"
   },
   "pipeline_execution": {
     "total_steps": 10,
-    "successful_steps": 5,
-    "failed_steps": 4,
+    "successful_steps": 9,
+    "failed_steps": 0,
     "execution_log": [
       {
-        "timestamp": "2025-11-29 21:35:07",
+        "timestamp": "2025-11-30 13:28:01",
         "step": "Data Collection",
         "status": "SUCCESS",
         "details": "Shape: (89160, 22)"
       },
       {
-        "timestamp": "2025-11-29 21:35:10",
+        "timestamp": "2025-11-30 13:28:03",
         "step": "Data Cleaning",
         "status": "SUCCESS",
         "details": "Shape: (89160, 27), Quality: 99.2/100"
       },
       {
-        "timestamp": "2025-11-29 21:35:26",
+        "timestamp": "2025-11-30 13:28:10",
         "step": "Feature Engineering",
         "status": "SUCCESS",
         "details": "Shape: (89160, 140), Added 113 features"
       },
       {
-        "timestamp": "2025-11-29 21:35:30",
+        "timestamp": "2025-11-30 13:28:12",
         "step": "Correlation Analysis",
         "status": "SUCCESS",
         "details": "Found 77 pairs, 0 baskets"
       },
       {
-        "timestamp": "2025-11-29 21:35:48",
+        "timestamp": "2025-11-30 13:28:29",
         "step": "Outlier Detection",
-        "status": "ERROR",
-        "details": "'Symbol'"
+        "status": "SUCCESS",
+        "details": "Detected 87996 outlier events"
       },
       {
-        "timestamp": "2025-11-29 21:36:10",
+        "timestamp": "2025-11-30 13:28:32",
         "step": "Behavioral Clustering",
-        "status": "ERROR",
-        "details": "`np.float_` was removed in the NumPy 2.0 release. Use `np.float64` instead."
+        "status": "SUCCESS",
+        "details": "Clustered 60 stocks into 4 groups"
       },
       {
-        "timestamp": "2025-11-29 21:38:46",
+        "timestamp": "2025-11-30 13:50:28",
         "step": "Classification Modeling",
-        "status": "ERROR",
-        "details": "Cannot convert [['Low' 'Low' 'Low' ... 'Low' 'Low' 'Low']\n ['nan_Low' 'nan_Low' 'nan_Low' ... 'Neutral_Low' 'Neutral_Low'\n  'Neutral_Low']] to numeric"
+        "status": "SUCCESS",
+        "details": "gradient_boosting: Acc=0.630, F1=0.663, Sig=True"
       },
       {
-        "timestamp": "2025-11-29 21:38:58",
+        "timestamp": "2025-11-30 14:40:58",
         "step": "Regression Modeling",
-        "status": "ERROR",
-        "details": "Cannot convert [['Low' 'Low' 'Low' ... 'Low' 'Low' 'Low']\n ['nan_Low' 'nan_Low' 'nan_Low' ... 'Neutral_Low' 'Neutral_Low'\n  'Neutral_Low']] to numeric"
+        "status": "SUCCESS",
+        "details": "Returns R\u00b2=0.168, Vol R\u00b2=0.516"
       },
       {
-        "timestamp": "2025-11-29 21:39:09",
+        "timestamp": "2025-11-30 14:41:00",
         "step": "Visualization Generation",
         "status": "SUCCESS",
         "details": "All visualizations generated"
@@ -82,22 +82,22 @@
   },
   "results_summary": {
     "correlation_pairs": 77,
-    "outlier_events": 0,
-    "behavioral_clusters": 0,
-    "classification_accuracy": null,
-    "regression_r2_returns": null,
-    "regression_r2_volatility": null
+    "outlier_events": 87996,
+    "behavioral_clusters": 2,
+    "classification_accuracy": 0.6295807978363759,
+    "regression_r2_returns": 0.16827766926583593,
+    "regression_r2_volatility": 0.5155708407895816
   },
   "file_outputs": {
-    "results_directory": "C:\\Users\\psaluja1\\Desktop\\Stock_Market_Data_Mining\\results",
-    "total_files_generated": 25,
+    "results_directory": "/Users/vasu/Projects/Stock_Market_Data_Mining/results",
+    "total_files_generated": 44,
     "key_outputs": {
-      "executive_summary": "C:\\Users\\psaluja1\\Desktop\\Stock_Market_Data_Mining\\results\\EXECUTIVE_SUMMARY.md",
-      "correlation_analysis": "C:\\Users\\psaluja1\\Desktop\\Stock_Market_Data_Mining\\results\\correlation",
-      "outlier_detection": "",
-      "behavioral_clustering": "",
-      "classification_models": "",
-      "visualizations": "C:\\Users\\psaluja1\\Desktop\\Stock_Market_Data_Mining\\results\\visualizations"
+      "executive_summary": "/Users/vasu/Projects/Stock_Market_Data_Mining/results/EXECUTIVE_SUMMARY.md",
+      "correlation_analysis": "/Users/vasu/Projects/Stock_Market_Data_Mining/results/correlation",
+      "outlier_detection": "/Users/vasu/Projects/Stock_Market_Data_Mining/results/outliers",
+      "behavioral_clustering": "/Users/vasu/Projects/Stock_Market_Data_Mining/results/clustering",
+      "classification_models": "/Users/vasu/Projects/Stock_Market_Data_Mining/results/classification",
+      "visualizations": "/Users/vasu/Projects/Stock_Market_Data_Mining/results/visualizations"
     }
   }
 }

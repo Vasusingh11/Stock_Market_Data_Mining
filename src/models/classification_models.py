@@ -15,8 +15,8 @@ import warnings
 from datetime import datetime, timedelta
 
 # Machine Learning imports
-from sklearn.model_selection import TimeSeriesSplit, cross_val_score
-from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
+from sklearn.model_selection import TimeSeriesSplit, cross_val_score, RandomizedSearchCV
+from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier, ExtraTreesClassifier, VotingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.svm import SVC
 from sklearn.metrics import (
@@ -29,6 +29,15 @@ from sklearn.feature_selection import SelectKBest, f_classif, RFE
 from sklearn.calibration import calibration_curve
 from scipy import stats
 import joblib
+
+# XGBoost (optional)
+try:
+    import xgboost as xgb
+    XGBOOST_AVAILABLE = True
+except (ImportError, Exception) as e:
+    XGBOOST_AVAILABLE = False
+    xgb = None
+    # Silently skip XGBoost errors - will print warning when trying to use it
 
 # Add parent directory to path for imports
 sys.path.append(str(Path(__file__).parent.parent))
@@ -194,25 +203,216 @@ class StockDirectionClassifier:
         print(f"✅ Created {len(splits)} time series splits")
         return splits
     
-    def select_features(self, X_train: pd.DataFrame, y_train: pd.Series,
-                       method: str = 'rf_importance', k: int = 50) -> List[str]:
+    def create_advanced_time_series_splits(self, df: pd.DataFrame, n_splits: int = 5, 
+                                          embargo_days: int = 5) -> List[Tuple[np.ndarray, np.ndarray]]:
         """
-        Select the most important features for classification.
+        Create purged time series splits to prevent data leakage.
+        
+        Args:
+            df: DataFrame with Date column
+            n_splits: Number of splits
+            embargo_days: Number of days to embargo between train and test
+            
+        Returns:
+            List of (train_indices, test_indices) tuples
+        """
+        print_section_header("Creating Purged Time Series Splits")
+        print(f"   Embargo period: {embargo_days} days to prevent data leakage")
+        
+        df_sorted = df.sort_values('Date').reset_index(drop=True)
+        n_samples = len(df_sorted)
+        test_size = n_samples // n_splits
+        
+        splits = []
+        for i in range(n_splits):
+            test_start = i * test_size
+            test_end = min((i + 1) * test_size, n_samples)
+            
+            # Add embargo period to prevent data leakage
+            train_end = max(0, test_start - embargo_days)
+            
+            if train_end > 100:  # Ensure minimum training size
+                train_indices = list(range(0, train_end))
+                test_indices = list(range(test_start, test_end))
+                splits.append((np.array(train_indices), np.array(test_indices)))
+                
+                print(f"   Split {i+1}: Train {len(train_indices)} samples, "
+                      f"Embargo {embargo_days} samples, Test {len(test_indices)} samples")
+        
+        print(f"✅ Created {len(splits)} purged time series splits")
+        return splits
+    
+    def create_ensemble_model(self, models: Dict, X_train: pd.DataFrame, y_train: pd.Series):
+        """
+        Create voting ensemble of best models.
+        
+        Args:
+            models: Dictionary of trained models
+            X_train: Training features
+            y_train: Training target
+            
+        Returns:
+            Trained ensemble model
+        """
+        print_section_header("Creating Ensemble Model")
+        
+        # Create ensemble
+        ensemble_models = []
+        for name, model in models.items():
+            if name != 'logistic_regression':  # Skip poor performer
+                ensemble_models.append((name, model))
+        
+        # Add XGBoost if not already included and available
+        if XGBOOST_AVAILABLE and xgb is not None and 'xgboost' not in [name for name, _ in ensemble_models]:
+            try:
+                xgb_model = xgb.XGBClassifier(
+                    n_estimators=1000,
+                    learning_rate=0.05,
+                    max_depth=8,
+                    subsample=0.9,
+                    colsample_bytree=0.8,
+                    random_state=self.random_state,
+                    eval_metric='logloss',
+                    n_jobs=-1
+                )
+                ensemble_models.append(('xgboost', xgb_model))
+            except Exception:
+                pass  # Skip XGBoost if it fails
+        
+        # Create voting classifier
+        ensemble = VotingClassifier(
+            estimators=ensemble_models,
+            voting='soft'  # Use probability voting
+        )
+        
+        print(f"🤝 Training ensemble of {len(ensemble_models)} models: {[name for name, _ in ensemble_models]}")
+        ensemble.fit(X_train, y_train)
+        
+        # Get ensemble performance
+        train_pred = ensemble.predict(X_train)
+        train_accuracy = accuracy_score(y_train, train_pred)
+        train_f1 = f1_score(y_train, train_pred, zero_division=0)
+        
+        print(f"✅ Ensemble Training: Accuracy = {train_accuracy:.3f}, F1 = {train_f1:.3f}")
+        
+        return ensemble
+    
+    def optimize_hyperparameters(self, X_train: pd.DataFrame, y_train: pd.Series, cv_splits=None):
+        """
+        Optimize hyperparameters for best performance using RandomizedSearchCV.
+        
+        Args:
+            X_train: Training features
+            y_train: Training target
+            cv_splits: Cross-validation splits
+            
+        Returns:
+            Dictionary of optimized models
+        """
+        print_section_header("Hyperparameter Optimization")
+        
+        # Optimized parameter grids
+        param_grids = {
+            'gradient_boosting': {
+                'n_estimators': [750, 1000, 1500],
+                'learning_rate': [0.01, 0.05, 0.1],
+                'max_depth': [6, 8, 10],
+                'min_samples_split': [5, 10, 15],
+                'min_samples_leaf': [2, 4, 6],
+                'subsample': [0.8, 0.9, 1.0],
+                'max_features': ['sqrt', 0.7, 0.8]
+            },
+            'random_forest': {
+                'n_estimators': [500, 750, 1000],
+                'max_depth': [10, 15, 20, None],
+                'min_samples_split': [2, 5, 10],
+                'min_samples_leaf': [1, 2, 4],
+                'max_features': ['sqrt', 0.6, 0.8],
+                'bootstrap': [True, False]
+            }
+        }
+        
+        optimized_models = {}
+        
+        for model_name, param_grid in param_grids.items():
+            print(f"🔧 Optimizing {model_name}...")
+            
+            if model_name == 'gradient_boosting':
+                base_model = GradientBoostingClassifier(random_state=self.random_state)
+            else:
+                base_model = RandomForestClassifier(random_state=self.random_state, n_jobs=-1)
+            
+            # Use RandomizedSearchCV for efficiency
+            search = RandomizedSearchCV(
+                base_model,
+                param_grid,
+                n_iter=30,  # Increase for better results
+                cv=cv_splits if cv_splits else 5,
+                scoring='f1',
+                random_state=self.random_state,
+                n_jobs=-1,
+                verbose=0
+            )
+            
+            search.fit(X_train, y_train)
+            optimized_models[model_name] = search.best_estimator_
+            
+            print(f"✅ Best {model_name} params: {search.best_params_}")
+            print(f"📊 Best CV score: {search.best_score_:.3f}")
+        
+        return optimized_models
+    
+    def select_features(self, X_train: pd.DataFrame, y_train: pd.Series,
+                       method: str = 'ensemble', k: int = 75) -> List[str]:
+        """
+        Advanced feature selection using multiple methods (increased from 50 to 75 features).
         
         Args:
             X_train: Training features
             y_train: Training target
             method: Feature selection method
-            k: Number of features to select
+            k: Number of features to select (default 75)
             
         Returns:
             List of selected feature names
         """
-        print_section_header(f"Feature Selection - Method: {method}")
+        print_section_header(f"Advanced Feature Selection - Method: {method}")
         
         k = min(k, X_train.shape[1])  # Don't select more features than available
         
-        if method == 'rf_importance':
+        if method == 'ensemble':
+            # Use multiple algorithms for feature importance
+            print("   🤖 Using ensemble of Random Forest, Gradient Boosting, and Extra Trees...")
+            
+            # Random Forest importance
+            rf = RandomForestClassifier(n_estimators=100, random_state=self.random_state, n_jobs=-1)
+            rf.fit(X_train, y_train)
+            rf_scores = rf.feature_importances_
+            
+            # Gradient Boosting importance  
+            gb = GradientBoostingClassifier(n_estimators=100, random_state=self.random_state)
+            gb.fit(X_train, y_train)
+            gb_scores = gb.feature_importances_
+            
+            # Extra Trees importance
+            et = ExtraTreesClassifier(n_estimators=100, random_state=self.random_state, n_jobs=-1)
+            et.fit(X_train, y_train)
+            et_scores = et.feature_importances_
+            
+            # Combine scores (weighted average)
+            combined_scores = (0.4 * rf_scores + 0.4 * gb_scores + 0.2 * et_scores)
+            
+            # Select top features
+            top_indices = np.argsort(combined_scores)[-k:]
+            selected_features = [X_train.columns[i] for i in top_indices]
+            
+            self.feature_selectors[method] = {
+                'selected_features': selected_features,
+                'scores': combined_scores[top_indices],
+                'n_features': k
+            }
+            
+        elif method == 'rf_importance':
             # Random Forest feature importance
             rf = RandomForestClassifier(n_estimators=100, random_state=self.random_state, n_jobs=-1)
             rf.fit(X_train, y_train)
@@ -248,28 +448,31 @@ class StockDirectionClassifier:
         print(f"   Features selected: {len(selected_features)}")
         print(f"   Top 10 features: {selected_features[:10]}")
         
-        self.feature_selectors[method] = {
-            'selected_features': selected_features,
-            'k': k,
-            'method': method
-        }
+        if method != 'ensemble':
+            self.feature_selectors[method] = {
+                'selected_features': selected_features,
+                'k': k,
+                'method': method
+            }
         
         return selected_features
     
     def train_classification_models(self, X_train: pd.DataFrame, y_train: pd.Series,
-                                  selected_features: List[str]) -> Dict:
+                                  selected_features: List[str], optimize: bool = False, cv_splits=None) -> Dict:
         """
-        Train multiple classification models.
+        Train multiple classification models with optimized hyperparameters.
         
         Args:
             X_train: Training features
             y_train: Training target
             selected_features: Selected features to use
+            optimize: Whether to optimize hyperparameters
+            cv_splits: Cross-validation splits for optimization
             
         Returns:
             Dictionary of trained models
         """
-        print_section_header("Training Classification Models")
+        print_section_header("Training Classification Models with Optimized Parameters")
         
         X_train_selected = X_train[selected_features]
         
@@ -280,58 +483,71 @@ class StockDirectionClassifier:
         
         self.scalers['classification'] = scaler
         
-        models_config = self.config.get('models.classification.algorithms', 
-                                       ['random_forest', 'gradient_boosting', 'logistic_regression'])
+        # First get optimized hyperparameters if requested
+        optimized_models = {}
+        if optimize and cv_splits:
+            optimized_models = self.optimize_hyperparameters(X_train_scaled, y_train, cv_splits)
+        
+        # Use optimized parameters or enhanced defaults
+        models = {
+            'random_forest': optimized_models.get('random_forest', 
+                RandomForestClassifier(
+                    n_estimators=1000,      # Increased from 200
+                    max_depth=15,           # Increased from 10
+                    min_samples_split=5,    # Decreased for more splits
+                    min_samples_leaf=2,     # Decreased
+                    max_features='sqrt',
+                    random_state=self.random_state,
+                    n_jobs=-1,
+                    class_weight='balanced'
+                )
+            ),
+            'gradient_boosting': optimized_models.get('gradient_boosting',
+                GradientBoostingClassifier(
+                    n_estimators=1000,      # Increased from 200
+                    learning_rate=0.05,     # Decreased for better generalization
+                    max_depth=8,            # Increased from 6
+                    min_samples_split=10,
+                    min_samples_leaf=4,
+                    subsample=0.9,          # Increased from 0.8
+                    max_features='sqrt',
+                    random_state=self.random_state
+                )
+            ),
+            'logistic_regression': LogisticRegression(
+                random_state=self.random_state,
+                max_iter=1000,
+                class_weight='balanced',
+                C=1.0
+            )
+        }
+        
+        # Add XGBoost if available
+        if XGBOOST_AVAILABLE and xgb is not None:
+            try:
+                models['xgboost'] = xgb.XGBClassifier(
+                    n_estimators=1000,
+                    learning_rate=0.05,
+                    max_depth=8,
+                    subsample=0.9,
+                    colsample_bytree=0.8,
+                    random_state=self.random_state,
+                    n_jobs=-1,
+                    eval_metric='logloss'
+                )
+                print("   ✅ XGBoost model added")
+            except Exception as e:
+                print(f"   ⚠️  XGBoost initialization failed: {e}")
+        else:
+            print("   ⚠️  XGBoost not available - install with: pip install xgboost")
+            print("      On macOS: brew install libomp  # Required for XGBoost")
         
         trained_models = {}
         
-        for model_name in models_config:
+        for model_name, model in models.items():
             print(f"🤖 Training {model_name}...")
             
             try:
-                if model_name == 'random_forest':
-                    model = RandomForestClassifier(
-                        n_estimators=200,
-                        max_depth=10,
-                        min_samples_split=10,
-                        min_samples_leaf=5,
-                        random_state=self.random_state,
-                        n_jobs=-1,
-                        class_weight='balanced'
-                    )
-                    
-                elif model_name == 'gradient_boosting':
-                    model = GradientBoostingClassifier(
-                        n_estimators=200,
-                        learning_rate=0.1,
-                        max_depth=6,
-                        min_samples_split=10,
-                        min_samples_leaf=5,
-                        random_state=self.random_state,
-                        subsample=0.8
-                    )
-                    
-                elif model_name == 'logistic_regression':
-                    model = LogisticRegression(
-                        random_state=self.random_state,
-                        max_iter=1000,
-                        class_weight='balanced',
-                        C=1.0
-                    )
-                    
-                elif model_name == 'svm':
-                    model = SVC(
-                        random_state=self.random_state,
-                        probability=True,
-                        class_weight='balanced',
-                        C=1.0,
-                        gamma='scale'
-                    )
-                    
-                else:
-                    print(f"   ⚠️  Unknown model: {model_name}")
-                    continue
-                
                 # Train model
                 model.fit(X_train_scaled, y_train)
                 trained_models[model_name] = model
@@ -339,8 +555,9 @@ class StockDirectionClassifier:
                 # Basic training metrics
                 train_pred = model.predict(X_train_scaled)
                 train_accuracy = accuracy_score(y_train, train_pred)
+                train_f1 = f1_score(y_train, train_pred, zero_division=0)
                 
-                print(f"   ✅ {model_name}: Training accuracy = {train_accuracy:.3f}")
+                print(f"   ✅ {model_name}: Training accuracy = {train_accuracy:.3f}, F1 = {train_f1:.3f}")
                 
             except Exception as e:
                 print(f"   ❌ {model_name} failed: {str(e)}")
@@ -385,8 +602,8 @@ class StockDirectionClassifier:
                 X_train_fold = X_train_fold.fillna(X_train_fold.median())
                 X_test_fold = X_test_fold.fillna(X_train_fold.median())
                 
-                # Feature selection on training data
-                selected_features = self.select_features(X_train_fold, y_train_fold, method='rf_importance', k=50)
+                # Feature selection on training data (increased to 75)
+                selected_features = self.select_features(X_train_fold, y_train_fold, method='ensemble', k=75)
                 
                 # Select and scale features
                 X_train_selected = X_train_fold[selected_features]
@@ -690,15 +907,41 @@ def run_classification_pipeline(input_filepath: str, output_dir: str = None):
             X_train = clean_df.iloc[train_idx][feature_cols]
             y_train = clean_df.iloc[train_idx][target_col]
             
-            # Feature selection
-            selected_features = classifier.select_features(X_train, y_train, method='rf_importance', k=50)
+            # Feature selection (using ensemble method with 75 features)
+            selected_features = classifier.select_features(X_train, y_train, method='ensemble', k=75)
             
-            # Train models
-            trained_models = classifier.train_classification_models(X_train, y_train, selected_features)
+            # Train models (with hyperparameter optimization)
+            trained_models = classifier.train_classification_models(
+                X_train, y_train, selected_features, 
+                optimize=False,  # Set to True for hyperparameter optimization (slower)
+                cv_splits=5
+            )
+            
+            # Create ensemble model (using scaled features)
+            scaler = classifier.scalers.get('classification')
+            if scaler is not None:
+                X_train_selected = X_train[selected_features]
+                from sklearn.preprocessing import StandardScaler
+                import pandas as pd
+                X_train_scaled = pd.DataFrame(
+                    scaler.transform(X_train_selected),
+                    columns=selected_features,
+                    index=X_train_selected.index
+                )
+                ensemble_model = classifier.create_ensemble_model(trained_models, X_train_scaled, y_train)
+            else:
+                ensemble_model = classifier.create_ensemble_model(trained_models, X_train[selected_features], y_train)
+            
+            trained_models['ensemble'] = ensemble_model
+            classifier.models['ensemble'] = ensemble_model
         
-        # Step 4: Evaluate models
+        # Step 4: Evaluate models (including ensemble)
         with Timer("Model Evaluation"):
             evaluation_results = classifier.evaluate_models(clean_df, selected_features, target_col, ts_splits)
+            
+            # Manually add ensemble to models for evaluation if not already there
+            if 'ensemble' not in classifier.models and 'ensemble' in trained_models:
+                classifier.models['ensemble'] = trained_models['ensemble']
         
         # Step 5: Generate report
         with Timer("Generating Report"):

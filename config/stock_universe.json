@@ -5,7 +5,11 @@
     "IWM",
     "XLE",
     "XLF",
-    "VTI"
+    "VTI",
+    "XLV",
+    "XLI",
+    "XLK",
+    "XLY"
   ],
   "technology": [
     "AAPL",
@@ -17,7 +21,17 @@
     "META",
     "NFLX",
     "CRM",
-    "ADBE"
+    "ADBE",
+    "INTC",
+    "AMD",
+    "ORCL",
+    "CSCO",
+    "IBM",
+    "QCOM",
+    "TXN",
+    "AVGO",
+    "NOW",
+    "INTU"
   ],
   "financials": [
     "JPM",
@@ -29,7 +43,17 @@
     "USB",
     "PNC",
     "TFC",
-    "BK"
+    "BK",
+    "SCHW",
+    "AXP",
+    "BLK",
+    "SPGI",
+    "CME",
+    "ICE",
+    "COF",
+    "CB",
+    "PGR",
+    "ALL"
   ],
   "energy": [
     "XOM",
@@ -41,7 +65,17 @@
     "VLO",
     "MPC",
     "OKE",
-    "KMI"
+    "KMI",
+    "PXD",
+    "WMB",
+    "HAL",
+    "DVN",
+    "FANG",
+    "MRO",
+    "HES",
+    "BKR",
+    "OXY",
+    "APA"
   ],
   "healthcare": [
     "JNJ",
@@ -53,7 +87,17 @@
     "DHR",
     "LLY",
     "AMGN",
-    "GILD"
+    "GILD",
+    "CVS",
+    "CI",
+    "HUM",
+    "BIIB",
+    "REGN",
+    "VRTX",
+    "ZTS",
+    "SYK",
+    "BSX",
+    "ISRG"
   ],
   "consumer": [
     "PG",
@@ -65,7 +109,17 @@
     "KHC",
     "GIS",
     "MDLZ",
-    "KR"
+    "KR",
+    "MCD",
+    "NKE",
+    "SBUX",
+    "TGT",
+    "LOW",
+    "HD",
+    "DG",
+    "DLTR",
+    "TJX",
+    "ROST"
   ],
   "industrials": [
     "BA",
@@ -77,6 +131,16 @@
     "RTX",
     "LMT",
     "DE",
-    "EMR"
+    "EMR",
+    "UNP",
+    "FDX",
+    "NSC",
+    "CSX",
+    "WM",
+    "ITW",
+    "ETN",
+    "PH",
+    "CMI",
+    "AME"
   ]
 }

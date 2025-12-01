@@ -2,7 +2,7 @@
 # Stock Market Analytics - Executive Summary
 
 **Project Team:** Puru Saluja, Vasu Singh  
-**Generated:** 2025-11-29 21:39:09  
+**Generated:** 2025-11-30 14:41:00  
 **Analysis Period:** 89160 observations
 
 ## 🎯 Project Overview
@@ -24,6 +24,37 @@ This comprehensive stock market analytics project combines descriptive and predi
 - **Cross-Sector Correlations:** 0
 - **Average Correlation Strength:** 0.775
 
+### 🔍 Outlier Detection Results
+- **Total Outlier Events:** 87996
+- **Outlier Percentage:** 98.69%
+- **Price Outliers:** 8726
+- **Volume Outliers:** 1052
+- **Technical Outliers:** 7556
+- **Multivariate Outliers:** 87929
+
+### 🎯 Behavioral Clustering Results
+- **Clustering Method:** hierarchical
+- **Number of Clusters:** 4
+- **Silhouette Score:** 0.282
+- **Stocks Analyzed:** 60
+
+### 📈 Classification Model Results (Direction Prediction)
+- **Best Model:** gradient_boosting
+- **Accuracy:** 0.630
+- **F1 Score:** 0.663
+- **AUC:** 0.685
+- **Statistically Significant:** Yes
+
+### 📊 Regression Model Results (Returns Prediction)
+- **Returns R²:** 0.168
+- **RMSE:** 0.0185
+- **Directional Accuracy:** 0.601
+
+### 📊 Regression Model Results (Volatility Prediction)
+- **Volatility R²:** 0.516
+- **RMSE:** 0.0074
+- **Directional Accuracy:** 1.000
+
 ## 🎯 Key Insights & Actionable Findings
 
 ### Trading Strategy Implications
@@ -38,25 +69,25 @@ This comprehensive stock market analytics project combines descriptive and predi
 3. **Regime Detection:** Market state identification for adaptive strategy allocation
 
 ### Predictive Model Performance
-- Classification models show limited predictive power
+- Classification models show statistically significant predictive power
 - Regression models provide insights into return and volatility patterns
 - Directional accuracy suggests potential for alpha generation
 
 ## 📁 Generated Outputs
 
 ### Data Files
-- **Raw Data:** C:\Users\psaluja1\Desktop\Stock_Market_Data_Mining\data\raw\raw_stock_data.csv
-- **Processed Features:** C:\Users\psaluja1\Desktop\Stock_Market_Data_Mining\data\processed\stock_data_with_features.csv
+- **Raw Data:** /Users/vasu/Projects/Stock_Market_Data_Mining/data/raw/raw_stock_data.csv
+- **Processed Features:** /Users/vasu/Projects/Stock_Market_Data_Mining/data/processed/stock_data_with_features.csv
 
 ### Analysis Results
-- **Correlation Analysis:** C:\Users\psaluja1\Desktop\Stock_Market_Data_Mining\results\correlation
-- **Outlier Detection:** N/A
-- **Behavioral Clustering:** N/A
-- **Classification Models:** N/A
+- **Correlation Analysis:** /Users/vasu/Projects/Stock_Market_Data_Mining/results/correlation
+- **Outlier Detection:** /Users/vasu/Projects/Stock_Market_Data_Mining/results/outliers
+- **Behavioral Clustering:** /Users/vasu/Projects/Stock_Market_Data_Mining/results/clustering
+- **Classification Models:** /Users/vasu/Projects/Stock_Market_Data_Mining/results/classification
 - **Regression Models:** Available in regression_returns/ and regression_volatility/
 
 ### Visualizations
-- **Interactive Dashboards:** C:\Users\psaluja1\Desktop\Stock_Market_Data_Mining\results\visualizations
+- **Interactive Dashboards:** /Users/vasu/Projects/Stock_Market_Data_Mining/results/visualizations
 - **Correlation Heatmaps:** PNG and HTML formats
 - **Network Plots:** Interactive correlation networks
 
@@ -70,4 +101,4 @@ This comprehensive stock market analytics project combines descriptive and predi
 ---
 **Project Status:** COMPLETED SUCCESSFULLY  
 **Total Pipeline Execution Time:** 0 seconds  
-**Generated Files:** 25 files in results directory
+**Generated Files:** 44 files in results directory

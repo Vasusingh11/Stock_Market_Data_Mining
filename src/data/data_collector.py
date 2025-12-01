@@ -67,8 +67,18 @@ class StockDataCollector:
                     failed_symbols.append(symbol)
                     continue
                 
-                # Clean column names
-                df.columns = ['Open', 'High', 'Low', 'Close', 'Volume', 'Dividends', 'Stock Splits']
+                # Clean column names - handle different column counts
+                if len(df.columns) == 7:
+                    df.columns = ['Open', 'High', 'Low', 'Close', 'Volume', 'Dividends', 'Stock Splits']
+                elif len(df.columns) == 6:
+                    # Some ETFs don't have stock splits
+                    df.columns = ['Open', 'High', 'Low', 'Close', 'Volume', 'Dividends']
+                elif len(df.columns) == 5:
+                    # Some only have OHLCV
+                    df.columns = ['Open', 'High', 'Low', 'Close', 'Volume']
+                else:
+                    # Fallback - try to use what we have
+                    print(f"⚠️  {symbol}: Unexpected column count {len(df.columns)}")
                 
                 # Add symbol column
                 df['Symbol'] = symbol
@@ -80,7 +90,7 @@ class StockDataCollector:
                 df = df.reset_index()
                 df['Date'] = pd.to_datetime(df['Date'])
                 
-                # Keep only OHLCV data
+                # Keep only OHLCV data (these columns should always be present)
                 df = df[['Date', 'Symbol', 'Sector', 'Open', 'High', 'Low', 'Close', 'Volume']]
                 
                 # Basic data validation
