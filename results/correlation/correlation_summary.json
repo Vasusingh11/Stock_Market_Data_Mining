@@ -1,27 +1,27 @@
 {
-  "analysis_date": "2025-11-30 13:28:12",
+  "analysis_date": "2025-12-01 03:38:00",
   "parameters": {
     "correlation_threshold": 0.7,
     "basket_threshold": 0.6
   },
   "high_correlation_pairs": {
-    "total_pairs": 77,
-    "positive_pairs": 77,
+    "total_pairs": 126,
+    "positive_pairs": 126,
     "negative_pairs": 0,
-    "same_sector_pairs": 77,
-    "cross_sector_pairs": 0,
-    "avg_correlation": 0.7745258644016342,
-    "max_correlation": 0.8755063064132796
+    "same_sector_pairs": 82,
+    "cross_sector_pairs": 44,
+    "avg_correlation": 0.7844003080895723,
+    "max_correlation": 0.9343679310785902
   },
   "sector_analysis": {
-    "sectors_analyzed": 6,
-    "avg_within_sector_correlation": 0.5754369709739758,
+    "sectors_analyzed": 7,
+    "avg_within_sector_correlation": 0.5923690126407992,
     "most_correlated_sector": "financials"
   },
   "significance_testing": {
-    "pairs_tested": 77,
-    "significant_at_05": "77",
-    "significant_at_01": "77",
-    "avg_p_value": 1.9120477069455899e-221
+    "pairs_tested": 126,
+    "significant_at_05": "126",
+    "significant_at_01": "126",
+    "avg_p_value": 3.5831049894743973e-222
   }
 }
