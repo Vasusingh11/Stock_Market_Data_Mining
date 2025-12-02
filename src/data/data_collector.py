@@ -68,17 +68,19 @@ class StockDataCollector:
                     continue
                 
                 # Clean column names - handle different column counts
-                if len(df.columns) == 7:
-                    df.columns = ['Open', 'High', 'Low', 'Close', 'Volume', 'Dividends', 'Stock Splits']
-                elif len(df.columns) == 6:
-                    # Some ETFs don't have stock splits
-                    df.columns = ['Open', 'High', 'Low', 'Close', 'Volume', 'Dividends']
-                elif len(df.columns) == 5:
-                    # Some only have OHLCV
-                    df.columns = ['Open', 'High', 'Low', 'Close', 'Volume']
-                else:
-                    # Fallback - try to use what we have
-                    print(f"⚠️  {symbol}: Unexpected column count {len(df.columns)}")
+                # yfinance returns columns: Open, High, Low, Close, Volume, Dividends, Stock Splits (and sometimes Capital Gains)
+                # Just keep the columns we need - this is more robust
+                required_cols = ['Open', 'High', 'Low', 'Close', 'Volume']
+                
+                # Check if all required columns exist
+                if not all(col in df.columns for col in required_cols):
+                    print(f"⚠️  {symbol}: Missing required columns. Has: {list(df.columns)}")
+                    failed_symbols.append(symbol)
+                    continue
+                
+                # Reset index to get date as column first
+                df = df.reset_index()
+                df['Date'] = pd.to_datetime(df['Date'])
                 
                 # Add symbol column
                 df['Symbol'] = symbol
@@ -86,11 +88,7 @@ class StockDataCollector:
                 # Add sector information
                 df['Sector'] = self.config.get_sector_for_symbol(symbol)
                 
-                # Reset index to get date as column
-                df = df.reset_index()
-                df['Date'] = pd.to_datetime(df['Date'])
-                
-                # Keep only OHLCV data (these columns should always be present)
+                # Keep only OHLCV data - select only the columns we need
                 df = df[['Date', 'Symbol', 'Sector', 'Open', 'High', 'Low', 'Close', 'Volume']]
                 
                 # Basic data validation
@@ -116,7 +114,7 @@ class StockDataCollector:
     
     def _validate_ohlcv_data(self, df: pd.DataFrame, symbol: str) -> bool:
         """
-        Validate OHLCV data quality.
+        Validate OHLCV data quality with automatic correction for minor issues.
         
         Args:
             df: DataFrame to validate
@@ -145,14 +143,28 @@ class StockDataCollector:
         if (df[['Open', 'High', 'Low', 'Close']] <= 0).any().any():
             return False
         
-        # Check OHLC relationships (High >= Open,Close,Low; Low <= Open,Close,High)
-        ohlc_valid = (
-            (df['High'] >= df[['Open', 'Close', 'Low']].max(axis=1)) &
-            (df['Low'] <= df[['Open', 'Close', 'High']].min(axis=1))
-        ).all()
+        # Check OHLC relationships and auto-correct minor violations
+        # High should be >= all other prices, Low should be <= all other prices
+        violation_count = 0
         
-        if not ohlc_valid:
-            print(f"⚠️  {symbol}: OHLC relationship violations detected")
+        for idx in df.index:
+            prices = [df.at[idx, 'Open'], df.at[idx, 'High'], df.at[idx, 'Low'], df.at[idx, 'Close']]
+            
+            # Check if High is actually the highest
+            if df.at[idx, 'High'] < max(prices):
+                df.at[idx, 'High'] = max(prices)
+                violation_count += 1
+            
+            # Check if Low is actually the lowest
+            if df.at[idx, 'Low'] > min(prices):
+                df.at[idx, 'Low'] = min(prices)
+                violation_count += 1
+        
+        if violation_count > 0:
+            violation_pct = (violation_count / len(df)) * 100
+            if violation_pct > 1.0:  # More than 1% violations is suspicious
+                print(f"⚠️  {symbol}: {violation_count} OHLC violations ({violation_pct:.2f}%) auto-corrected")
+            # Still return True since we corrected them
         
         return True
     

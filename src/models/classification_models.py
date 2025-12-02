@@ -311,24 +311,24 @@ class StockDirectionClassifier:
         """
         print_section_header("Hyperparameter Optimization")
         
-        # Optimized parameter grids
+        # Regularized parameter grids to prevent overfitting
         param_grids = {
             'gradient_boosting': {
-                'n_estimators': [750, 1000, 1500],
-                'learning_rate': [0.01, 0.05, 0.1],
-                'max_depth': [6, 8, 10],
-                'min_samples_split': [5, 10, 15],
-                'min_samples_leaf': [2, 4, 6],
-                'subsample': [0.8, 0.9, 1.0],
-                'max_features': ['sqrt', 0.7, 0.8]
+                'n_estimators': [50, 100, 200],
+                'learning_rate': [0.01, 0.02, 0.05],
+                'max_depth': [3, 4, 5],
+                'min_samples_split': [20, 30, 40],
+                'min_samples_leaf': [10, 15, 20],
+                'subsample': [0.6, 0.7, 0.8],
+                'max_features': ['sqrt', 0.5, 0.6]
             },
             'random_forest': {
-                'n_estimators': [500, 750, 1000],
-                'max_depth': [10, 15, 20, None],
-                'min_samples_split': [2, 5, 10],
-                'min_samples_leaf': [1, 2, 4],
-                'max_features': ['sqrt', 0.6, 0.8],
-                'bootstrap': [True, False]
+                'n_estimators': [100, 200, 300],
+                'max_depth': [6, 8, 10],
+                'min_samples_split': [20, 30, 40],
+                'min_samples_leaf': [10, 15, 20],
+                'max_features': ['sqrt', 0.5, 0.6],
+                'max_samples': [0.7, 0.8, 0.9]
             }
         }
         
@@ -346,8 +346,8 @@ class StockDirectionClassifier:
             search = RandomizedSearchCV(
                 base_model,
                 param_grid,
-                n_iter=30,  # Increase for better results
-                cv=cv_splits if cv_splits else 5,
+                n_iter=20,  # Reduced iterations for faster training
+                cv=cv_splits if cv_splits else 3,  # Reduced CV folds
                 scoring='f1',
                 random_state=self.random_state,
                 n_jobs=-1,
@@ -363,15 +363,15 @@ class StockDirectionClassifier:
         return optimized_models
     
     def select_features(self, X_train: pd.DataFrame, y_train: pd.Series,
-                       method: str = 'ensemble', k: int = 75) -> List[str]:
+                       method: str = 'ensemble', k: int = 50) -> List[str]:
         """
-        Advanced feature selection using multiple methods (increased from 50 to 75 features).
+        Advanced feature selection using multiple methods (reduced to 50 to prevent overfitting).
         
         Args:
             X_train: Training features
             y_train: Training target
             method: Feature selection method
-            k: Number of features to select (default 75)
+            k: Number of features to select (default 50)
             
         Returns:
             List of selected feature names
@@ -384,18 +384,38 @@ class StockDirectionClassifier:
             # Use multiple algorithms for feature importance
             print("   🤖 Using ensemble of Random Forest, Gradient Boosting, and Extra Trees...")
             
-            # Random Forest importance
-            rf = RandomForestClassifier(n_estimators=100, random_state=self.random_state, n_jobs=-1)
+            # Random Forest importance (with regularization)
+            rf = RandomForestClassifier(
+                n_estimators=100, 
+                max_depth=8, 
+                min_samples_split=20,
+                min_samples_leaf=10,
+                random_state=self.random_state, 
+                n_jobs=-1
+            )
             rf.fit(X_train, y_train)
             rf_scores = rf.feature_importances_
             
-            # Gradient Boosting importance  
-            gb = GradientBoostingClassifier(n_estimators=100, random_state=self.random_state)
+            # Gradient Boosting importance (with regularization)
+            gb = GradientBoostingClassifier(
+                n_estimators=100, 
+                max_depth=4,
+                min_samples_split=20,
+                learning_rate=0.05,
+                random_state=self.random_state
+            )
             gb.fit(X_train, y_train)
             gb_scores = gb.feature_importances_
             
-            # Extra Trees importance
-            et = ExtraTreesClassifier(n_estimators=100, random_state=self.random_state, n_jobs=-1)
+            # Extra Trees importance (with regularization)
+            et = ExtraTreesClassifier(
+                n_estimators=100, 
+                max_depth=8,
+                min_samples_split=20,
+                min_samples_leaf=10,
+                random_state=self.random_state, 
+                n_jobs=-1
+            )
             et.fit(X_train, y_train)
             et_scores = et.feature_importances_
             
@@ -488,15 +508,16 @@ class StockDirectionClassifier:
         if optimize and cv_splits:
             optimized_models = self.optimize_hyperparameters(X_train_scaled, y_train, cv_splits)
         
-        # Use optimized parameters or enhanced defaults
+        # Use regularized parameters to prevent overfitting
         models = {
             'random_forest': optimized_models.get('random_forest', 
                 RandomForestClassifier(
-                    n_estimators=1000,      # Increased from 200
-                    max_depth=15,           # Increased from 10
-                    min_samples_split=5,    # Decreased for more splits
-                    min_samples_leaf=2,     # Decreased
-                    max_features='sqrt',
+                    n_estimators=200,       # Reduced from 1000 to prevent overfitting
+                    max_depth=8,            # Reduced from 15 - key for reducing overfitting
+                    min_samples_split=20,   # Increased from 5 - prevents splitting on small samples
+                    min_samples_leaf=10,    # Increased from 2 - prevents small leaves
+                    max_features='sqrt',    # Use sqrt features to reduce correlation
+                    max_samples=0.8,        # Bootstrap 80% of samples
                     random_state=self.random_state,
                     n_jobs=-1,
                     class_weight='balanced'
@@ -504,38 +525,48 @@ class StockDirectionClassifier:
             ),
             'gradient_boosting': optimized_models.get('gradient_boosting',
                 GradientBoostingClassifier(
-                    n_estimators=1000,      # Increased from 200
-                    learning_rate=0.05,     # Decreased for better generalization
-                    max_depth=8,            # Increased from 6
-                    min_samples_split=10,
-                    min_samples_leaf=4,
-                    subsample=0.9,          # Increased from 0.8
+                    n_estimators=100,       # Reduced from 1000
+                    learning_rate=0.01,     # Reduced from 0.05 for better generalization
+                    max_depth=4,            # Reduced from 8 - key for reducing overfitting
+                    min_samples_split=20,   # Increased from 10
+                    min_samples_leaf=10,    # Increased from 4
+                    subsample=0.7,          # Reduced from 0.9 - more regularization
                     max_features='sqrt',
-                    random_state=self.random_state
+                    random_state=self.random_state,
+                    validation_fraction=0.1, # Use 10% for early stopping
+                    n_iter_no_change=10,    # Early stopping after 10 iterations
+                    tol=1e-4
                 )
             ),
             'logistic_regression': LogisticRegression(
                 random_state=self.random_state,
                 max_iter=1000,
                 class_weight='balanced',
-                C=1.0
+                C=0.1,                      # Strong regularization (smaller C = stronger regularization)
+                penalty='l2',               # L2 regularization
+                solver='lbfgs'
             )
         }
         
-        # Add XGBoost if available
+        # Add XGBoost if available (with regularization to prevent overfitting)
         if XGBOOST_AVAILABLE and xgb is not None:
             try:
                 models['xgboost'] = xgb.XGBClassifier(
-                    n_estimators=1000,
-                    learning_rate=0.05,
-                    max_depth=8,
-                    subsample=0.9,
-                    colsample_bytree=0.8,
+                    n_estimators=100,           # Reduced from 1000
+                    learning_rate=0.01,         # Reduced from 0.05
+                    max_depth=4,                # Reduced from 8
+                    min_child_weight=10,        # Increased - prevents overfitting
+                    subsample=0.7,              # Reduced from 0.9
+                    colsample_bytree=0.7,       # Reduced from 0.8
+                    gamma=1.0,                  # Minimum loss reduction for split
+                    reg_alpha=0.1,              # L1 regularization
+                    reg_lambda=1.0,             # L2 regularization
                     random_state=self.random_state,
                     n_jobs=-1,
                     eval_metric='logloss'
+                    # Note: early_stopping_rounds requires eval_set during fit()
                 )
-                print("   ✅ XGBoost model added")
+                print("   ✅ XGBoost model added with regularization")
             except Exception as e:
                 print(f"   ⚠️  XGBoost initialization failed: {e}")
         else:
@@ -602,8 +633,8 @@ class StockDirectionClassifier:
                 X_train_fold = X_train_fold.fillna(X_train_fold.median())
                 X_test_fold = X_test_fold.fillna(X_train_fold.median())
                 
-                # Feature selection on training data (increased to 75)
-                selected_features = self.select_features(X_train_fold, y_train_fold, method='ensemble', k=75)
+                # Feature selection on training data (reduced to 50 to prevent overfitting)
+                selected_features = self.select_features(X_train_fold, y_train_fold, method='ensemble', k=50)
                 
                 # Select and scale features
                 X_train_selected = X_train_fold[selected_features]
@@ -687,9 +718,21 @@ class StockDirectionClassifier:
     
     def _clone_model(self, model):
         """Create a copy of the model with same parameters."""
-        model_class = type(model)
-        params = model.get_params()
-        return model_class(**params)
+        from sklearn.base import clone
+        try:
+            # Use sklearn's clone function which handles complex models properly
+            return clone(model)
+        except Exception:
+            # Fallback: create new instance with same class and simple params
+            model_class = type(model)
+            # For simple models, get params and recreate
+            if hasattr(model, 'get_params'):
+                params = model.get_params(deep=False)
+                try:
+                    return model_class(**params)
+                except (TypeError, ValueError):
+                    # If that fails, just return a new instance of the same class
+                    return model_class()
     
     def _test_accuracy_significance(self, y_true: List, y_pred: List) -> float:
         """
@@ -907,8 +950,8 @@ def run_classification_pipeline(input_filepath: str, output_dir: str = None):
             X_train = clean_df.iloc[train_idx][feature_cols]
             y_train = clean_df.iloc[train_idx][target_col]
             
-            # Feature selection (using ensemble method with 75 features)
-            selected_features = classifier.select_features(X_train, y_train, method='ensemble', k=75)
+            # Feature selection (using ensemble method with 50 features to reduce overfitting)
+            selected_features = classifier.select_features(X_train, y_train, method='ensemble', k=50)
             
             # Train models (with hyperparameter optimization)
             trained_models = classifier.train_classification_models(
