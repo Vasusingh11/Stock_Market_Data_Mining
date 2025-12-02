@@ -2,8 +2,8 @@
 # Stock Market Analytics - Executive Summary
 
 **Project Team:** Puru Saluja, Vasu Singh  
-**Generated:** 2025-11-30 14:41:00  
-**Analysis Period:** 89160 observations
+**Generated:** 2025-12-02 00:04:36  
+**Analysis Period:** 96590 observations
 
 ## 🎯 Project Overview
 
@@ -12,47 +12,48 @@ This comprehensive stock market analytics project combines descriptive and predi
 ## 📊 Data Analysis Summary
 
 ### Data Quality & Preparation
-- **Raw Data Shape:** (89160, 22)
-- **Cleaned Data Shape:** (89160, 27)
-- **Final Feature Set:** (89160, 140)
+- **Raw Data Shape:** (96590, 22)
+- **Cleaned Data Shape:** (96590, 27)
+- **Final Feature Set:** (96590, 186)
 - **Data Quality Score:** 99.2/100
 
 ### 🔗 Correlation Analysis Results
 
-- **High Correlation Pairs Found:** 77
-- **Same-Sector Correlations:** 77
-- **Cross-Sector Correlations:** 0
-- **Average Correlation Strength:** 0.775
+- **High Correlation Pairs Found:** 126
+- **Same-Sector Correlations:** 82
+- **Cross-Sector Correlations:** 44
+- **Average Correlation Strength:** 0.784
 
 ### 🔍 Outlier Detection Results
-- **Total Outlier Events:** 87996
-- **Outlier Percentage:** 98.69%
-- **Price Outliers:** 8726
-- **Volume Outliers:** 1052
-- **Technical Outliers:** 7556
-- **Multivariate Outliers:** 87929
+- **Total Outlier Events:** 95253
+- **Outlier Percentage:** 98.62%
+- **Price Outliers:** 9487
+- **Volume Outliers:** 1118
+- **Technical Outliers:** 8094
+- **Multivariate Outliers:** 95176
+- **Temporal Outliers:** 9982
 
 ### 🎯 Behavioral Clustering Results
 - **Clustering Method:** hierarchical
 - **Number of Clusters:** 4
-- **Silhouette Score:** 0.282
-- **Stocks Analyzed:** 60
+- **Silhouette Score:** 0.251
+- **Stocks Analyzed:** 65
 
 ### 📈 Classification Model Results (Direction Prediction)
-- **Best Model:** gradient_boosting
-- **Accuracy:** 0.630
-- **F1 Score:** 0.663
-- **AUC:** 0.685
+- **Best Model:** ensemble
+- **Accuracy:** 0.576
+- **F1 Score:** 0.695
+- **AUC:** 0.660
 - **Statistically Significant:** Yes
 
 ### 📊 Regression Model Results (Returns Prediction)
-- **Returns R²:** 0.168
-- **RMSE:** 0.0185
-- **Directional Accuracy:** 0.601
+- **Returns R²:** 0.237
+- **RMSE:** 0.0173
+- **Directional Accuracy:** 0.644
 
 ### 📊 Regression Model Results (Volatility Prediction)
-- **Volatility R²:** 0.516
-- **RMSE:** 0.0074
+- **Volatility R²:** 0.574
+- **RMSE:** 0.0069
 - **Directional Accuracy:** 1.000
 
 ## 🎯 Key Insights & Actionable Findings
@@ -101,4 +102,4 @@ This comprehensive stock market analytics project combines descriptive and predi
 ---
 **Project Status:** COMPLETED SUCCESSFULLY  
 **Total Pipeline Execution Time:** 0 seconds  
-**Generated Files:** 44 files in results directory
+**Generated Files:** 48 files in results directory

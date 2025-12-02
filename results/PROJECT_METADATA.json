@@ -5,7 +5,7 @@
       "Puru Saluja",
       "Vasu Singh"
     ],
-    "completion_date": "2025-11-30T14:41:00.387330",
+    "completion_date": "2025-12-02T00:04:36.170188",
     "version": "1.0.0"
   },
   "pipeline_execution": {
@@ -14,55 +14,55 @@
     "failed_steps": 0,
     "execution_log": [
       {
-        "timestamp": "2025-11-30 13:28:01",
+        "timestamp": "2025-12-01 22:03:30",
         "step": "Data Collection",
         "status": "SUCCESS",
-        "details": "Shape: (89160, 22)"
+        "details": "Shape: (96590, 22)"
       },
       {
-        "timestamp": "2025-11-30 13:28:03",
+        "timestamp": "2025-12-01 22:03:31",
         "step": "Data Cleaning",
         "status": "SUCCESS",
-        "details": "Shape: (89160, 27), Quality: 99.2/100"
+        "details": "Shape: (96590, 27), Quality: 99.2/100"
       },
       {
-        "timestamp": "2025-11-30 13:28:10",
+        "timestamp": "2025-12-01 22:03:42",
         "step": "Feature Engineering",
         "status": "SUCCESS",
-        "details": "Shape: (89160, 140), Added 113 features"
+        "details": "Shape: (96590, 186), Added 159 features"
       },
       {
-        "timestamp": "2025-11-30 13:28:12",
+        "timestamp": "2025-12-01 22:03:44",
         "step": "Correlation Analysis",
         "status": "SUCCESS",
-        "details": "Found 77 pairs, 0 baskets"
+        "details": "Found 126 pairs, 0 baskets"
       },
       {
-        "timestamp": "2025-11-30 13:28:29",
+        "timestamp": "2025-12-01 22:04:05",
         "step": "Outlier Detection",
         "status": "SUCCESS",
-        "details": "Detected 87996 outlier events"
+        "details": "Detected 95253 outlier events"
       },
       {
-        "timestamp": "2025-11-30 13:28:32",
+        "timestamp": "2025-12-01 22:04:07",
         "step": "Behavioral Clustering",
         "status": "SUCCESS",
-        "details": "Clustered 60 stocks into 4 groups"
+        "details": "Clustered 65 stocks into 4 groups"
       },
       {
-        "timestamp": "2025-11-30 13:50:28",
+        "timestamp": "2025-12-01 22:48:35",
         "step": "Classification Modeling",
         "status": "SUCCESS",
-        "details": "gradient_boosting: Acc=0.630, F1=0.663, Sig=True"
+        "details": "ensemble: Acc=0.576, F1=0.695, Sig=True"
       },
       {
-        "timestamp": "2025-11-30 14:40:58",
+        "timestamp": "2025-12-02 00:04:34",
         "step": "Regression Modeling",
         "status": "SUCCESS",
-        "details": "Returns R\u00b2=0.168, Vol R\u00b2=0.516"
+        "details": "Returns R\u00b2=0.237, Vol R\u00b2=0.574"
       },
       {
-        "timestamp": "2025-11-30 14:41:00",
+        "timestamp": "2025-12-02 00:04:36",
         "step": "Visualization Generation",
         "status": "SUCCESS",
         "details": "All visualizations generated"
@@ -71,26 +71,26 @@
   },
   "data_summary": {
     "raw_data_shape": [
-      89160,
+      96590,
       22
     ],
     "final_data_shape": [
-      89160,
-      140
+      96590,
+      186
     ],
     "data_quality_score": 99.19246298788694
   },
   "results_summary": {
-    "correlation_pairs": 77,
-    "outlier_events": 87996,
+    "correlation_pairs": 126,
+    "outlier_events": 95253,
     "behavioral_clusters": 2,
-    "classification_accuracy": 0.6295807978363759,
-    "regression_r2_returns": 0.16827766926583593,
-    "regression_r2_volatility": 0.5155708407895816
+    "classification_accuracy": 0.5756176210537265,
+    "regression_r2_returns": 0.23737810977094603,
+    "regression_r2_volatility": 0.5740321512720381
   },
   "file_outputs": {
     "results_directory": "/Users/vasu/Projects/Stock_Market_Data_Mining/results",
-    "total_files_generated": 44,
+    "total_files_generated": 48,
     "key_outputs": {
       "executive_summary": "/Users/vasu/Projects/Stock_Market_Data_Mining/results/EXECUTIVE_SUMMARY.md",
       "correlation_analysis": "/Users/vasu/Projects/Stock_Market_Data_Mining/results/correlation",
