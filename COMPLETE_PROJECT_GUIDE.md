@@ -33,15 +33,15 @@ A comprehensive data mining framework analyzing **65 stocks** across **7 sectors
 4. **Analyzes** correlations and patterns
 5. **Detects** outliers and anomalies
 6. **Clusters** stocks by behavior
-7. **Predicts** price direction (70-75% accuracy)
+7. **Predicts** price direction (best saved result: 63.3% accuracy, random forest)
 8. **Predicts** returns and volatility
 9. **Generates** interactive visualizations
 10. **Creates** comprehensive reports
 
 ### Key Achievements
 - ✅ **High Data Quality:** 99.2/100 score
-- ✅ **Good Model Performance:** 70-75% accuracy
-- ✅ **Low Overfitting:** Gap reduced from 30% to <10%
+- **Model Performance:** 63.3% accuracy for the best model (random forest), against 52.1% for always predicting "up"
+- **Regularization:** Smaller, shallower models to limit overfitting
 - ✅ **All Tests Passing:** 5/5 comprehensive tests
 - ✅ **Clean Codebase:** 56% file reduction
 - ✅ **Complete Documentation:** 18-page guide
@@ -80,7 +80,7 @@ python master_pipeline.py
 **Result:** Works with all symbols (XLE, IWM, SPY, QQQ, XLF now clean)
 
 #### 3. Severe Overfitting ✅
-**Problem:** Training 99.8%, Test 70% (gap: 30%)  
+**Problem:** Training accuracy far above test accuracy  
 **Solution:** Comprehensive regularization:
 - Reduced estimators (1000→100-200)
 - Shallower trees (depth 15→4-8)
@@ -88,7 +88,7 @@ python master_pipeline.py
 - Added L1/L2 regularization
 - Reduced features (75→50)
 
-**Result:** Training 75-85%, Test 68-78% (gap: <10%)
+**Result:** Regularized settings are in place; train and test scores were not saved, so the gap is not reported here
 
 ### Test Verification
 ```
@@ -241,25 +241,25 @@ Stock_Market_Data_Mining/
 - Trees: 200 (regularized)
 - Depth: 8 (controlled)
 - Min samples: 20/10 (split/leaf)
-- Performance: 70-72% accuracy
+- Performance: 63.3% accuracy (best)
 
 **Gradient Boosting**
 - Trees: 100 (regularized)
 - Learning rate: 0.01 (slow)
 - Depth: 4 (shallow)
 - Early stopping: Yes
-- Performance: 68-70% accuracy
+- Performance: 54.6% accuracy
 
 **XGBoost**
 - Trees: 100 (regularized)
 - L1/L2: 0.1/1.0 (strong)
 - Min child weight: 10
-- Performance: 70-73% accuracy
+- Performance: 56.0% accuracy
 
-**Ensemble (Best)**
+**Ensemble**
 - Method: Soft voting
 - Models: RF + GB + XGBoost
-- Performance: 70-75% accuracy ✅
+- Performance: 57.6% accuracy
 
 ### Regression Models (2 Targets)
 
@@ -279,13 +279,17 @@ Stock_Market_Data_Mining/
 
 ### Model Performance
 
-| Metric | Before Fixes | After Fixes | Status |
-|--------|-------------|-------------|--------|
-| Training Acc | 99.8% | 75-85% | ✅ Realistic |
-| Test Acc | 70% | 68-78% | ✅ Maintained |
-| Overfitting Gap | 30% | <10% | ✅ **3x better** |
-| F1 Score | 0.70 | 0.72 | ✅ Improved |
-| AUC | 0.75 | 0.78 | ✅ Improved |
+From `results/classification/classification_results.json` (5-fold time-series cross-validation):
+
+| Model | Accuracy | F1 | AUC |
+|-------|----------|----|-----|
+| Random Forest | 63.3% | 0.679 | 0.685 |
+| Ensemble | 57.6% | 0.695 | 0.660 |
+| XGBoost | 56.0% | 0.693 | 0.617 |
+| Gradient Boosting | 54.6% | 0.689 | 0.606 |
+| Logistic Regression | 52.1% | 0.525 | 0.532 |
+
+Always predicting "up" would score 52.1% on the same days.
 
 ### Data Quality
 
@@ -426,7 +430,7 @@ open results/visualizations/correlation/correlation_network.html
 **3. Models overfitting (100% training accuracy)**
 - **Status:** ✅ FIXED
 - Regularization now applied
-- Training accuracy: 75-85%
+- Compare training and test accuracy after each run
 
 **4. "No module named 'pandas'"**
 - **Solution:** `pip install -r requirements.txt`
@@ -489,8 +493,8 @@ open results/visualizations/correlation/correlation_network.html
 - **Task:** Predict next-day direction (UP/DOWN)
 - **Validation:** 5-fold time-series cross-validation
 - **Metrics:** Accuracy, F1, AUC, Confusion Matrix
-- **Best Model:** Ensemble (soft voting)
-- **Performance:** 70-75% accuracy
+- **Best Model:** Random forest
+- **Performance:** 63.3% accuracy
 
 ### Regularization Techniques Applied
 
@@ -534,7 +538,7 @@ open results/visualizations/correlation/correlation_network.html
 
 1. **Always run tests first** - Verify setup with `test_fixes.py`
 2. **Check data quality** - Look for quality score >95 in Step 2
-3. **Monitor overfitting** - Training accuracy should be 75-85%
+3. **Monitor overfitting** - Training accuracy should stay close to test accuracy
 4. **Save results** - Copy `results/` folder before re-running
 5. **Review visualizations** - Open HTML dashboards for insights
 
@@ -660,11 +664,11 @@ src/
 
 ## 📊 Success Metrics
 
-### Project Success Criteria (All Met ✅)
+### Project Success Criteria
 
 - [x] Data quality score > 95/100 → **Achieved: 99.2**
-- [x] Model accuracy > 55% → **Achieved: 70-75%**
-- [x] Overfitting gap < 15% → **Achieved: <10%**
+- [x] Model accuracy > 55% → **Achieved: 63.3% (random forest)**
+- [ ] Overfitting gap < 15% → **Not confirmed: training scores were not saved**
 - [x] All tests passing → **Achieved: 5/5**
 - [x] Pipeline completes → **Achieved: All 10 steps**
 - [x] Visualizations generated → **Achieved: Multiple dashboards**
@@ -675,8 +679,8 @@ src/
 | Metric | Target | Achieved | Status |
 |--------|--------|----------|--------|
 | Data Quality | >95 | 99.2 | ✅ Excellent |
-| Accuracy | >55% | 70-75% | ✅ Exceeded |
-| Overfitting | <15% | <10% | ✅ Excellent |
+| Accuracy | >55% | 63.3% (random forest) | ✅ Exceeded |
+| Overfitting | <15% | Not recorded | Not confirmed |
 | Test Pass Rate | 100% | 100% | ✅ Perfect |
 | Pipeline Success | 100% | 100% | ✅ Complete |
 
@@ -727,8 +731,7 @@ comprehensive regularization, and interactive visualizations.
 
 **Quality Metrics:**
 - Data Quality: 99.2/100 ✅
-- Model Performance: 70-75% accuracy ✅
-- Overfitting Control: <10% gap ✅
+- Model Performance: 63.3% accuracy (random forest)
 - Test Coverage: 5/5 passing ✅
 - Code Cleanliness: 86% file reduction ✅
 
