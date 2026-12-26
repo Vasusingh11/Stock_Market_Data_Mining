@@ -38,7 +38,7 @@ python master_pipeline.py          # Run analysis (15-30 min)
 
 Analyzes **65 stocks** across **7 sectors** using **140+ features** to:
 
-1. **Predict** price direction (70-75% accuracy) ✅
+1. **Predict** price direction (best saved result: 63.3% accuracy, random forest)
 2. **Find** correlated stocks (126 pairs identified)
 3. **Detect** market anomalies (95,253 outliers)
 4. **Cluster** stocks by behavior (4 clusters)
@@ -51,8 +51,7 @@ Analyzes **65 stocks** across **7 sectors** using **140+ features** to:
 | Metric | Value | Status |
 |--------|-------|--------|
 | **Data Quality** | 99.2/100 | ✅ Excellent |
-| **Model Accuracy** | 70-75% | ✅ Good |
-| **Overfitting Gap** | <10% | ✅ Low |
+| **Best Model Accuracy** | 63.3% (random forest, 5-fold time-series CV) | See [saved results](results/classification/classification_results.json) |
 | **Test Pass Rate** | 5/5 (100%) | ✅ Perfect |
 | **OHLC Violations** | 0 | ✅ Fixed |
 
@@ -64,7 +63,7 @@ Analyzes **65 stocks** across **7 sectors** using **140+ features** to:
 
 1. **OHLC Violations** - Auto-corrected (0 violations now)
 2. **Column Count Warnings** - Robust handling (all symbols work)
-3. **Severe Overfitting** - Regularization (gap: 30%→<10%)
+3. **Severe Overfitting** - Regularization added (smaller, shallower models)
 
 **All tests passing:** 5/5 ✅
 
@@ -149,8 +148,8 @@ python test_fixes.py
 - **4 classification models** (RF, GB, XGBoost, Ensemble)
 - **140+ engineered features**
 - **50 selected features** (optimized)
-- **70-75% accuracy** (ensemble)
-- **<10% overfitting** (regularized)
+- **63.3% accuracy** for the best model (random forest); 57.6% for the ensemble
+- For reference, always predicting "up" would score 52.1% on the same days
 
 ### Analysis & Insights
 - **126 correlation pairs** identified
@@ -261,7 +260,7 @@ open results/visualizations/correlation/correlation_dashboard.html
 
 **Project:** ✅ COMPLETE AND STREAMLINED  
 **Quality:** 99.2/100  
-**Accuracy:** 70-75%  
+**Best accuracy:** 63.3% (random forest)  
 **Tests:** 5/5 passing  
 **Files:** 22 essential (86% reduction)  
 **Ready for:** Collaboration, presentation, deployment
